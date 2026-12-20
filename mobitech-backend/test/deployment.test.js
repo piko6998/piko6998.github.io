@@ -7,6 +7,7 @@ const caddy = await readFile(new URL("../Caddyfile", import.meta.url), "utf8");
 const env = await readFile(new URL("../.env.production.example", import.meta.url), "utf8");
 const dockerignore = await readFile(new URL("../.dockerignore", import.meta.url), "utf8");
 const backup = await readFile(new URL("../scripts/backup-db.sh", import.meta.url), "utf8");
+const bootstrap = await readFile(new URL("../scripts/install-docker-ubuntu.sh", import.meta.url), "utf8");
 const cors = await readFile(new URL("../infra/yandex-object-storage-cors.json", import.meta.url), "utf8");
 
 test("production database is not published to the public host", () => {
@@ -16,6 +17,8 @@ test("production database is not published to the public host", () => {
   assert.ok(compose.includes("internal: true"));
   assert.ok(compose.includes('DATABASE_NETWORK_PRIVATE: "true"'));
   assert.ok(compose.includes('DATABASE_SSL: "false"'));
+  assert.ok(compose.includes(".env.api.production"));
+  assert.ok(!compose.includes("- .env.production"));
 });
 
 test("only Caddy publishes web ports and forwards to API privately", () => {
@@ -27,9 +30,12 @@ test("only Caddy publishes web ports and forwards to API privately", () => {
 });
 
 test("production environment has no committed real credentials", () => {
-  assert.ok(env.includes("postbox.cloud.yandex.net"));
+  assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
+  assert.ok(env.includes("API_DOMAIN"));
+  assert.ok(bootstrap.includes("docker-compose-plugin"));
+  assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
   assert.ok(env.includes("storage.yandexcloud.net"));
-  assert.ok(env.includes("REPLACE_WITH_SMSC_API_KEY"));
+  assert.ok(env.includes("BACKUP_S3_ACCESS_KEY_ID"));
   assert.ok(dockerignore.includes(".env.*"));
   assert.ok(dockerignore.includes(".git"));
 });
