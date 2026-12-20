@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#090909">
-  <meta name="description" content="Личный кабинет клиента МобиTech: заявки на ремонт, фотографии, оценка стоимости и чат с мастером.">
+  <meta name="description" content="Личный кабинет клиента МобиTech: заявки на ремонт, оценка стоимости и чат с мастером.">
   <title>Личный кабинет — МобиTech</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +33,7 @@
     <div class="intro">
       <div class="eyebrow">MOBITECH / PERSONAL AREA</div>
       <h1>Личный кабинет</h1>
-      <p>Ваши заявки на ремонт, фотографии устройства, предварительная стоимость и переписка с мастером — в одном месте.</p>
+      <p>Ваши заявки на ремонт, предварительная стоимость и переписка с мастером — в одном месте.</p>
     </div>
 
     <div id="apiNotice" class="notice">Личный кабинет подготовлен. Сервер ещё не подключён: после развёртывания API здесь появится вход по номеру телефона.</div>
@@ -77,7 +77,7 @@
 
         <section id="newRequestPanel" class="card panel">
           <h2>Новая заявка на ремонт</h2>
-          <p class="muted">Контактные данные подставятся из вашего профиля. Добавьте описание неисправности и, при необходимости, фотографии.</p>
+          <p class="muted">Контактные данные подставятся из вашего профиля. Добавьте описание неисправности и удобное время визита.</p>
           <form id="requestForm">
             <div class="grid">
               <div class="field"><label for="service">Услуга *</label><select id="service" required><option value="">Выберите услугу</option><option>Ремонт смартфона</option><option>Ремонт планшета</option><option>Ремонт ноутбука</option><option>Ремонт телевизора</option><option>Защита экрана</option><option>Комиссионный магазин</option><option>Другое</option></select></div>
@@ -87,9 +87,6 @@
             <div class="field"><label for="issue">Что случилось? *</label><textarea id="issue" maxlength="5000" required placeholder="Опишите неисправность, когда она появилась и что уже пробовали сделать."></textarea></div>
             <div class="grid">
               <div class="field"><label for="scheduledAt">Желаемая дата и время (необязательно)</label><input id="scheduledAt" type="datetime-local"></div>
-              <div class="field"><label for="photos">Фотографии устройства (до 5, по 8 МБ)</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
-            </div>
-            <div class="hint">Поддерживаются JPG, PNG и WebP. Не прикладывайте фото документов, банковских карт и других личных данных.</div>
             <div class="actions" style="margin-top:18px"><button id="createRequestBtn" class="btn" type="submit">Отправить заявку</button></div>
           </form>
         </section>
