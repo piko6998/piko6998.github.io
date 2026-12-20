@@ -25,7 +25,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
-      - .env.production
+      - .env.api.production
     environment:
       NODE_ENV: production
       DATABASE_SSL: "false"
