@@ -10,7 +10,7 @@ import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand } from 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const { Pool } = pg;
-const required = ["DATABASE_URL", "SESSION_SECRET", "PUBLIC_SITE_URL"];
+const required = ["DATABASE_URL", "SESSION_SECRET", "PUBLIC_SITE_URL", "PUBLIC_ACCOUNT_URL"];
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
@@ -23,10 +23,12 @@ if (process.env.NODE_ENV === "production" && (!privacyPolicyVersion || /^draft/i
 const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
 const allowedOrigins = (process.env.CORS_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-const otpTtlSeconds = 300;
-const sessionDays = Math.min(30, Math.max(1, Number(process.env.SESSION_TTL_DAYS || 14)));
-const maxPhotos = 5;
-const maxPhotoBytes = 8 * 1024 * 1024;
+const requestedSessionDays = Number(process.env.SESSION_TTL_DAYS || 14);
+const sessionDays = Number.isFinite(requestedSessionDays) ? Math.min(30, Math.max(1, requestedSessionDays)) : 14;
+const configuredPhotoCount = Number.parseInt(process.env.MAX_PHOTOS_PER_REQUEST || "5", 10);
+const configuredPhotoBytes = Number.parseInt(process.env.MAX_PHOTO_SIZE_BYTES || String(8 * 1024 * 1024), 10);
+const maxPhotos = Number.isFinite(configuredPhotoCount) ? Math.min(5, Math.max(1, configuredPhotoCount)) : 5;
+const maxPhotoBytes = Number.isFinite(configuredPhotoBytes) ? Math.min(8 * 1024 * 1024, Math.max(1, configuredPhotoBytes)) : 8 * 1024 * 1024;
 const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const s3 = process.env.S3_BUCKET ? new S3Client({
   region: process.env.S3_REGION || "ru-central1",
@@ -167,7 +169,7 @@ async function processEmailNotifications() {
       const subject = isEstimate ? "Мастер подготовил оценку — МобиTech" : "Мастер ответил — МобиTech";
       const message = isEstimate
         ? "По вашей заявке подготовлена предварительная оценка. Откройте личный кабинет: " + process.env.PUBLIC_SITE_URL + "\n\nИтоговая стоимость может измениться после диагностики."
-        : "По вашей заявке появилось новое сообщение от мастера. Откройте личный кабинет: " + process.env.PUBLIC_SITE_URL;
+        : "По вашей заявке появилось новое сообщение от мастера. Откройте личный кабинет: " + process.env.PUBLIC_ACCOUNT_URL;
       try {
         await sendEmail(row.email, subject, message);
         await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),locked_at=NULL WHERE id=$1", [row.id]);
