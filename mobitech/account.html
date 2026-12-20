@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="Личный кабинет клиента МобиTech: заявки на ремонт, фотографии, оценка стоимости и чат с мастером.">
+  <title>Личный кабинет — МобиTech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--black:#090909;--panel:#111;--panel2:#171717;--line:#303030;--silver:#c5c5c5;--muted:#898989;--white:#f7f7f7;--green:#75d69a;--red:#ff8888;--radius:18px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 18% 0%,rgba(190,190,190,.11),transparent 36%),linear-gradient(180deg,#0b0b0b,#101010 60%,#090909);color:var(--white);font-family:Inter,Arial,sans-serif;min-height:100vh}
+    a{color:inherit}.top{height:76px;border-bottom:1px solid #252525;background:rgba(7,7,7,.82);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,20px);position:sticky;top:0;z-index:5}
+    .brand{font:900 1.35rem Montserrat,sans-serif;letter-spacing:3px;text-decoration:none}.brand span{font-weight:400;color:#aaa}.back{font-size:.85rem;color:#c5c5c5;text-decoration:none;border:1px solid #4a4a4a;border-radius:10px;padding:10px 15px;transition:.2s}.back:hover{background:#eee;color:#111}
+    main{max-width:1180px;width:calc(100% - 36px);margin:46px auto 80px}.eyebrow{font:600 .68rem Montserrat,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#929292}.intro{margin-bottom:28px}.intro h1{font:800 clamp(1.7rem,4vw,2.7rem) Montserrat,sans-serif;letter-spacing:1px;margin:12px 0}.intro p{max-width:680px;color:#a6a6a6;line-height:1.7;margin:0}
+    .card{background:linear-gradient(145deg,rgba(27,27,27,.97),rgba(15,15,15,.97));border:1px solid #303030;border-radius:var(--radius);padding:26px;box-shadow:0 20px 55px rgba(0,0,0,.2)}.card h2,.card h3{font-family:Montserrat,sans-serif;margin:0 0 18px;letter-spacing:.5px}.card h2{font-size:1.15rem}.card h3{font-size:1rem}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.stack{display:grid;gap:18px}.muted{color:var(--muted);font-size:.88rem;line-height:1.6}.notice{border:1px solid #6a5a31;background:#201b11;color:#e3d1a2;padding:16px 18px;border-radius:12px;line-height:1.6;margin:18px 0}.notice.error{border-color:#744343;background:#211313;color:#ffc0c0}.notice.good{border-color:#315c42;background:#102017;color:#b9edca}
+    label{display:block;color:#bdbdbd;font-size:.78rem;margin:0 0 8px}input,select,textarea{width:100%;border:1px solid #414141;background:#0b0b0b;color:#f5f5f5;border-radius:10px;padding:13px 14px;font:inherit;font-size:.9rem;outline:none;transition:border-color .2s,box-shadow .2s}input:focus,select:focus,textarea:focus{border-color:#bdbdbd;box-shadow:0 0 0 3px rgba(210,210,210,.08)}textarea{min-height:110px;resize:vertical}input::placeholder,textarea::placeholder{color:#626262}
+    .field{margin-bottom:15px}.btn{border:1px solid #d5d5d5;background:linear-gradient(135deg,#fff,#bdbdbd);color:#111;padding:13px 18px;border-radius:10px;font:700 .75rem Montserrat,sans-serif;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:transform .2s,filter .2s}.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}.btn:disabled{opacity:.55;cursor:wait;transform:none}.btn.secondary{background:transparent;color:#eee;border-color:#555}.btn.danger{background:transparent;color:#ffaaaa;border-color:#744343}.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.inline{display:flex;gap:10px;align-items:end}.inline>*{flex:1}
+    .auth-card{max-width:560px;margin:0 auto}.hint{font-size:.76rem;color:#858585;line-height:1.6;margin-top:12px}.hidden{display:none!important}.dashboard{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}.side{position:sticky;top:96px}.profile-name{font:700 1.08rem Montserrat,sans-serif;margin:6px 0}.profile-line{font-size:.82rem;color:#969696;overflow-wrap:anywhere}.side-nav{display:grid;gap:8px;margin-top:20px}.nav-btn{width:100%;text-align:left;background:transparent;border:1px solid transparent;color:#bdbdbd;border-radius:10px;padding:12px 14px;font:600 .85rem Inter,sans-serif;cursor:pointer}.nav-btn:hover,.nav-btn.active{background:#222;border-color:#444;color:#fff}.maincol{min-width:0}.panel{display:none}.panel.active{display:block}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.section-head h2{margin:0}.request-list{display:grid;gap:10px}.request-card{width:100%;text-align:left;background:#101010;border:1px solid #303030;border-radius:13px;padding:16px;color:#f5f5f5;cursor:pointer;display:flex;justify-content:space-between;gap:14px;align-items:center}.request-card:hover{border-color:#aaa}.request-title{font-weight:700;font-size:.9rem}.request-meta{color:#888;font-size:.76rem;margin-top:6px}.status{border:1px solid #575757;border-radius:999px;padding:5px 9px;color:#ddd;font-size:.68rem;white-space:nowrap}.price{font:700 1.2rem Montserrat,sans-serif;color:#f5f5f5}.estimate-box{padding:16px;border:1px solid #5b5b5b;border-radius:12px;background:linear-gradient(145deg,#222,#141414);margin:14px 0}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.detail-item{padding:12px;background:#0d0d0d;border:1px solid #2b2b2b;border-radius:10px}.detail-label{display:block;color:#858585;font-size:.68rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}.detail-value{font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}.photos{display:flex;gap:9px;flex-wrap:wrap}.photo-link{display:block;border:1px solid #444;color:#ddd;text-decoration:none;padding:9px 12px;border-radius:8px;font-size:.78rem}.messages{display:grid;gap:10px;max-height:420px;overflow:auto;padding:12px;background:#0b0b0b;border:1px solid #292929;border-radius:12px;margin-bottom:12px}.message{max-width:88%;padding:11px 13px;border-radius:12px;background:#202020;border:1px solid #363636}.message.mine{justify-self:end;background:#e7e7e7;color:#141414;border-color:#e7e7e7}.message-meta{font-size:.66rem;opacity:.65;margin-bottom:5px}.message-body{font-size:.86rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.chat-form{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:end}.chat-form textarea{min-height:52px;max-height:140px}.list-empty{border:1px dashed #444;border-radius:12px;padding:24px;text-align:center;color:#8f8f8f;font-size:.86rem;line-height:1.6}.divider{height:1px;background:#2c2c2c;margin:18px 0}.api-foot{margin-top:22px;text-align:center;color:#626262;font-size:.72rem}.toast{position:fixed;right:20px;bottom:20px;z-index:20;max-width:min(420px,calc(100vw - 40px));padding:14px 17px;border-radius:12px;background:#eee;color:#111;box-shadow:0 12px 35px #0008;font-size:.85rem;line-height:1.5}.footer-note{text-align:center;color:#686868;font-size:.72rem;margin-top:36px}
+    @media(max-width:850px){.dashboard{grid-template-columns:1fr}.side{position:static}.side-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}}
+    @media(max-width:560px){main{margin:28px auto 55px;width:calc(100% - 24px)}.top{height:66px;padding:0 14px}.brand{font-size:1.1rem}.back{font-size:.74rem;padding:9px 10px}.card{padding:19px}.side-nav{grid-template-columns:1fr 1fr}.request-card{align-items:flex-start;flex-direction:column}.detail-grid{grid-template-columns:1fr}.inline{display:grid}.chat-form{grid-template-columns:1fr}.intro h1{font-size:1.7rem}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./index.html">МОБИ<span>TECH</span></a>
+    <a class="back" href="./index.html">← На главную</a>
+  </header>
+  <main>
+    <div class="intro">
+      <div class="eyebrow">MOBITECH / PERSONAL AREA</div>
+      <h1>Личный кабинет</h1>
+      <p>Ваши заявки на ремонт, фотографии устройства, предварительная стоимость и переписка с мастером — в одном месте.</p>
+    </div>
+
+    <div id="apiNotice" class="notice">Личный кабинет подготовлен. Сервер ещё не подключён: после развёртывания API здесь появится вход по номеру телефона.</div>
+
+    <section id="authPanel" class="card auth-card hidden">
+      <h2>Вход или регистрация</h2>
+      <p class="muted">Укажите номер телефона. Мы отправим одноразовый код в SMS. При первом входе понадобится имя.</p>
+      <form id="authForm">
+        <div class="field"><label for="phone">Номер телефона</label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+79990000000" maxlength="16" required></div>
+        <div id="codeFields" class="hidden">
+          <div class="field"><label for="otpCode">Код из SMS</label><input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр"></div>
+          <div id="nameField" class="field hidden"><label for="fullName">Ваше имя</label><input id="fullName" type="text" autocomplete="name" maxlength="80" placeholder="Как к вам обращаться?"></div>
+        </div>
+        <div class="actions"><button id="authSubmit" class="btn" type="submit">Получить код</button><button id="changePhone" class="btn secondary hidden" type="button">Изменить номер</button></div>
+      </form>
+      <p class="hint">Не сообщайте код никому. МобиTech никогда не попросит продиктовать его сотруднику.</p>
+    </section>
+
+    <section id="dashboard" class="dashboard hidden">
+      <aside class="card side">
+        <div class="eyebrow">ВАШ ПРОФИЛЬ</div>
+        <div id="profileName" class="profile-name">Клиент</div>
+        <div id="profilePhone" class="profile-line"></div>
+        <div id="profileEmail" class="profile-line"></div>
+        <div class="side-nav">
+          <button class="nav-btn active" data-panel="requestsPanel">Мои заявки</button>
+          <button class="nav-btn" data-panel="newRequestPanel">Новая заявка</button>
+          <button class="nav-btn" data-panel="profilePanel">Профиль и почта</button>
+          <button id="staffNav" class="nav-btn hidden" data-panel="staffPanel">Кабинет мастера</button>
+        </div>
+        <div class="divider"></div>
+        <button id="logoutBtn" class="btn secondary" type="button">Выйти</button>
+      </aside>
+
+      <div class="maincol">
+        <section id="requestsPanel" class="card panel active">
+          <div class="section-head"><h2>Мои заявки</h2><button class="btn secondary" id="refreshRequests" type="button">Обновить</button></div>
+          <div id="requestList" class="request-list"><div class="list-empty">Загрузка заявок…</div></div>
+        </section>
+
+        <section id="newRequestPanel" class="card panel">
+          <h2>Новая заявка на ремонт</h2>
+          <p class="muted">Контактные данные подставятся из вашего профиля. Добавьте описание неисправности и, при необходимости, фотографии.</p>
+          <form id="requestForm">
+            <div class="grid">
+              <div class="field"><label for="service">Услуга *</label><select id="service" required><option value="">Выберите услугу</option><option>Ремонт смартфона</option><option>Ремонт планшета</option><option>Ремонт ноутбука</option><option>Ремонт телевизора</option><option>Защита экрана</option><option>Комиссионный магазин</option><option>Другое</option></select></div>
+              <div class="field"><label for="device">Тип устройства</label><select id="device"><option value="">Не выбрано</option><option>Смартфон</option><option>Планшет</option><option>Ноутбук</option><option>Телевизор</option><option>Часы</option><option>Наушники</option><option>Другое</option></select></div>
+            </div>
+            <div class="field"><label for="model">Модель устройства</label><input id="model" maxlength="120" placeholder="Например, iPhone 15 Pro"></div>
+            <div class="field"><label for="issue">Что случилось? *</label><textarea id="issue" maxlength="5000" required placeholder="Опишите неисправность, когда она появилась и что уже пробовали сделать."></textarea></div>
+            <div class="grid">
+              <div class="field"><label for="scheduledAt">Желаемая дата и время (необязательно)</label><input id="scheduledAt" type="datetime-local"></div>
+              <div class="field"><label for="photos">Фотографии устройства (до 5, по 8 МБ)</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+            </div>
+            <div class="hint">Поддерживаются JPG, PNG и WebP. Не прикладывайте фото документов, банковских карт и других личных данных.</div>
+            <div class="actions" style="margin-top:18px"><button id="createRequestBtn" class="btn" type="submit">Отправить заявку</button></div>
+          </form>
+        </section>
+
+        <section id="profilePanel" class="card panel">
+          <h2>Профиль</h2>
+          <form id="profileForm">
+            <div class="field"><label for="profileFullName">Имя</label><input id="profileFullName" maxlength="80" required></div>
+            <div class="field"><label>Телефон</label><input id="profilePhoneInput" disabled></div>
+            <button class="btn" type="submit">Сохранить имя</button>
+          </form>
+          <div class="divider"></div>
+          <h2>Электронная почта</h2>
+          <p class="muted">Добавьте почту и подтвердите её кодом. На неё будут приходить уведомления, когда мастер ответит или подготовит оценку стоимости.</p>
+          <form id="emailForm">
+            <div class="field"><label for="emailAddress">Email</label><input id="emailAddress" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required></div>
+            <div class="field"><label for="emailCode">Код из письма</label><input id="emailCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Введите код после отправки"></div>
+            <div class="actions"><button id="sendEmailCode" class="btn secondary" type="button">Отправить код</button><button class="btn" type="submit">Подтвердить почту</button></div>
+          </form>
+          <p id="emailStatus" class="hint"></p>
+        </section>
+
+        <section id="staffPanel" class="card panel">
+          <div class="section-head"><h2>Заявки клиентов</h2><button class="btn secondary" id="refreshStaff" type="button">Обновить</button></div>
+          <p class="muted">Раздел доступен только аккаунтам, которым администратор назначил роль сотрудника.</p>
+          <div id="staffList" class="request-list"></div>
+        </section>
+
+        <section id="detailPanel" class="card panel">
+          <div class="section-head"><h2 id="detailTitle">Заявка</h2><button class="btn secondary" id="backToRequests" type="button">← К заявкам</button></div>
+          <div id="detailContent"></div>
+          <div class="divider"></div>
+          <h3>Переписка с мастером</h3>
+          <div id="messagesBox" class="messages"></div>
+          <form id="messageForm" class="chat-form"><textarea id="messageText" maxlength="5000" required placeholder="Напишите сообщение…"></textarea><button class="btn" type="submit">Отправить</button></form>
+          <div id="staffControls" class="hidden">
+            <div class="divider"></div><h3>Управление заявкой</h3>
+            <div class="grid">
+              <div class="field"><label for="staffStatus">Статус</label><select id="staffStatus"><option value="new">Новая</option><option value="in_review">На рассмотрении</option><option value="waiting_for_customer">Ожидает клиента</option><option value="estimated">Оценка готова</option><option value="accepted">Принята</option><option value="in_repair">В ремонте</option><option value="completed">Завершена</option><option value="cancelled">Отменена</option></select></div>
+              <div class="field"><label for="estimateMin">Цена от, ₽</label><input id="estimateMin" type="number" min="0" max="10000000"></div>
+              <div class="field"><label for="estimateMax">Цена до, ₽</label><input id="estimateMax" type="number" min="0" max="10000000"></div>
+            </div>
+            <div class="field"><label for="estimateNote">Комментарий к оценке</label><textarea id="estimateNote" maxlength="2000" placeholder="Что входит в стоимость, что нужно проверить…"></textarea></div>
+            <div class="actions"><button id="saveStatus" class="btn secondary" type="button">Сохранить статус</button><button id="saveEstimate" class="btn" type="button">Отправить оценку клиенту</button></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <div class="api-foot">MOBITECH · ЛИЧНЫЙ КАБИНЕТ</div>
+    <div class="footer-note">Сообщения и заявки доступны в кабинете. Email используется только для уведомлений после подтверждения адреса.</div>
+  </main>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="./config.js"></script>
+  <script src="./account.js" defer></script>
+</body>
+</html>
