@@ -234,8 +234,12 @@ app.get("/ready", async (request, reply) => {
 
 app.post("/v1/auth/otp/start", {
   config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
-  schema: { body: { type: "object", required: ["phone"], properties: { phone: { type: "string", minLength: 9, maxLength: 16 } }, additionalProperties: false } }
+  schema: { body: { type: "object", required: ["phone", "privacyAccepted"], properties: {
+    phone: { type: "string", minLength: 9, maxLength: 16 },
+    privacyAccepted: { type: "boolean" }
+  }, additionalProperties: false } }
 }, async (request, reply) => {
+  if (request.body.privacyAccepted !== true) return fail(reply, 400, "CONSENT_REQUIRED", "Для отправки SMS подтвердите ознакомление с политикой обработки данных.");
   const phone = clean(request.body.phone);
   if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Введите номер в международном формате, например +79990000000");
   const recent = await db.query(
