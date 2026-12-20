@@ -20,7 +20,7 @@
 powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
 ```
 
-Скрипт один раз скопирует `.env.local.example` в локальный `.env`, запустит API и PostgreSQL в Docker, поднимет локальный сервер сайта и откроет страницу кабинета. Файл `.env` исключён из Git.
+Скрипт один раз скопирует `.env.local.example` в локальный `.env`, запустит API и PostgreSQL в Docker (включая все SQL-миграции), поднимет локальный сервер сайта и откроет страницу кабинета. Файл `.env` исключён из Git.
 
 Если Docker Desktop ещё не установлен, сначала установите его с официального сайта Docker и запустите. Для сайта нужен Python 3 с лаунчером `py`.
 
