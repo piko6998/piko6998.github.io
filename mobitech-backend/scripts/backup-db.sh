@@ -31,17 +31,18 @@ export AWS_DEFAULT_REGION="${S3_REGION:-ru-central1}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-ARCHIVE="$TMP_DIR/mobitech-postgres-$STAMP.dump.gz.enc"
+ARCHIVE="$TMP_DIR/mobitech-postgres-$STAMP.dump.gz.gpg"
 
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
   pg_dump -U mobitech -d mobitech --format=custom \
   | gzip -1 \
-  | openssl enc -aes-256-cbc -salt -pbkdf2 -iter 300000 \
-      -pass env:BACKUP_ENCRYPTION_PASSPHRASE -out "$ARCHIVE"
+  | gpg --batch --yes --pinentry-mode loopback \
+      --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+      --output "$ARCHIVE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
 
 aws s3 cp "$ARCHIVE" \
   "s3://$BACKUP_BUCKET/postgres/mobitech-postgres-$STAMP.dump.gz.enc" \
   --endpoint-url "$S3_ENDPOINT" \
   --only-show-errors
 
-echo "Encrypted database backup uploaded: postgres/mobitech-postgres-$STAMP.dump.gz.enc"
+echo "Encrypted database backup uploaded: postgres/mobitech-postgres-$STAMP.dump.gz.gpg"
