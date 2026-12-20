@@ -40,7 +40,17 @@ if (process.env.NODE_ENV === "production") {
     throw new Error("Production startup blocked: SMS_PROVIDER_URL must use HTTPS.");
   }
   if (!["smsc", "generic"].includes(provider)) missing.push("supported SMS_PROVIDER (smsc or generic)");
-  if (process.env.DATABASE_SSL !== "true") missing.push("DATABASE_SSL=true");
+  const databaseNetworkPrivate = process.env.DATABASE_NETWORK_PRIVATE === "true";
+  if (process.env.DATABASE_SSL !== "true" && !databaseNetworkPrivate) {
+    missing.push("DATABASE_SSL=true or DATABASE_NETWORK_PRIVATE=true for a private same-host Docker network");
+  }
+  if (databaseNetworkPrivate) {
+    let databaseHost = "";
+    try { databaseHost = new URL(process.env.DATABASE_URL).hostname; } catch {}
+    if (databaseHost !== "db") {
+      throw new Error("Production startup blocked: DATABASE_NETWORK_PRIVATE=true is only allowed when DATABASE_URL uses the private Docker service host 'db'.");
+    }
+  }
   const origins = (process.env.CORS_ORIGINS || "").split(",").map(value => value.trim());
   if (!origins.includes("https://piko6998.github.io")) missing.push("CORS_ORIGINS=https://piko6998.github.io");
   if (process.env.S3_ENDPOINT && new URL(process.env.S3_ENDPOINT).protocol !== "https:") {
