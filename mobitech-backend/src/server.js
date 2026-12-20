@@ -166,6 +166,15 @@ async function sendSms(phone, code) {
   const text = `Код входа МобиTech: ${code}. Никому его не сообщайте.`;
   const provider = (process.env.SMS_PROVIDER || "smsc").toLowerCase();
 
+  // Local development only: print the one-time code to the API terminal, never send an SMS.
+  if (provider === "console") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Console SMS provider is not allowed in production");
+    }
+    app.log.info({ code }, "LOCAL TEST OTP — not sent by SMS");
+    return;
+  }
+
   if (provider === "smsc") {
     const apiKey = process.env.SMSC_API_KEY;
     const login = process.env.SMSC_LOGIN;
