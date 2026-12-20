@@ -44,4 +44,6 @@ test("open request detail refreshes status and preliminary estimate", () => {
   assert.ok(js.includes('id="requestStatusDisplay"'));
   assert.ok(js.includes('id="estimateDisplay"'));
   assert.ok(js.includes("refreshSelectedRequest(id)"));
+  assert.ok(js.includes("API_BASE_INVALID"));
+  assert.ok(js.includes("API должен использовать HTTPS") || js.includes("API_BASE_INVALID"));
 });
