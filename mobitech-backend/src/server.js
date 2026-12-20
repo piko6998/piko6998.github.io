@@ -24,7 +24,15 @@ if (process.env.NODE_ENV === "production" && new URL(process.env.PUBLIC_ACCOUNT_
 }
 
 const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
-const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
+const databaseSslCa = process.env.DATABASE_SSL_CA_BASE64
+  ? Buffer.from(process.env.DATABASE_SSL_CA_BASE64, "base64").toString("utf8")
+  : undefined;
+const db = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_SSL === "true"
+    ? { rejectUnauthorized: true, ...(databaseSslCa ? { ca: databaseSslCa } : {}) }
+    : undefined
+});
 const allowedOrigins = (process.env.CORS_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
 const requestedSessionDays = Number(process.env.SESSION_TTL_DAYS || 14);
 const sessionDays = Number.isFinite(requestedSessionDays) ? Math.min(30, Math.max(1, requestedSessionDays)) : 14;
