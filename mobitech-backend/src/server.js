@@ -592,12 +592,49 @@ app.patch("/v1/staff/requests/:id/status", {
     status: { type: "string", enum: ["new","in_review","waiting_for_customer","estimated","accepted","in_repair","completed","cancelled"] }
   }, additionalProperties: false } }
 }, async (request, reply) => {
-  const result = await db.query(
-    "UPDATE repair_requests SET status=$1 WHERE id=$2 RETURNING *",
-    [request.body.status, request.params.id]
-  );
-  if (!result.rowCount) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  return { ok: true, request: result.rows[0] };
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query("SELECT * FROM repair_requests WHERE id=$1 FOR UPDATE", [request.params.id]);
+    if (!current.rowCount) {
+      await client.query("ROLLBACK");
+      return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+    }
+    const labels = {
+      new: "Новая", in_review: "На рассмотрении", waiting_for_customer: "Ожидает клиента",
+      estimated: "Оценка готова", accepted: "Принята", in_repair: "В ремонте",
+      completed: "Завершена", cancelled: "Отменена"
+    };
+    if (current.rows[0].status === request.body.status) {
+      await client.query("COMMIT");
+      return { ok: true, request: current.rows[0], unchanged: true };
+    }
+    const updated = await client.query(
+      "UPDATE repair_requests SET status=$1 WHERE id=$2 RETURNING *",
+      [request.body.status, request.params.id]
+    );
+    const repair = updated.rows[0];
+    const message = await client.query(
+      `INSERT INTO messages (conversation_id,sender_account_id,body)
+       SELECT id,$2,$3 FROM conversations WHERE request_id=$1
+       RETURNING id`,
+      [repair.id, request.account.id, "Статус заявки изменён: " + labels[request.body.status] + "."]
+    );
+    const customer = await client.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [repair.customer_id]);
+    if (message.rowCount && customer.rows[0]?.email && customer.rows[0]?.email_verified_at) {
+      await client.query(
+        "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+        [message.rows[0].id, customer.rows[0].id]
+      );
+    }
+    await client.query("COMMIT");
+    return { ok: true, request: repair };
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
 });
 
 app.patch("/v1/staff/requests/:id/estimate", {
