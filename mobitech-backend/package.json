@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check ../mobitech/account.js",
+    "check": "node --check src/server.js && node --check ../mobitech/account.js && bash -n scripts/backup-db.sh",
     "test": "node --test"
   },
   "dependencies": {
