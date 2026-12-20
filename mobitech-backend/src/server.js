@@ -16,6 +16,7 @@ for (const key of required) {
 }
 if (process.env.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
 const privacyPolicyVersion = String(process.env.PRIVACY_POLICY_VERSION || "draft-1").trim();
+if (privacyPolicyVersion.length > 32) throw new Error("PRIVACY_POLICY_VERSION must not exceed 32 characters.");
 if (process.env.NODE_ENV === "production" && (!privacyPolicyVersion || /^draft/i.test(privacyPolicyVersion))) {
   throw new Error("Production startup blocked: set PRIVACY_POLICY_VERSION to the approved, published privacy policy version.");
 }
@@ -34,6 +35,9 @@ if (process.env.NODE_ENV === "production") {
   }
   if (provider === "generic" && (!process.env.SMS_PROVIDER_URL || !process.env.SMS_API_KEY)) {
     missing.push("SMS_PROVIDER_URL + SMS_API_KEY");
+  }
+  if (provider === "generic" && new URL(process.env.SMS_PROVIDER_URL).protocol !== "https:") {
+    throw new Error("Production startup blocked: SMS_PROVIDER_URL must use HTTPS.");
   }
   if (!["smsc", "generic"].includes(provider)) missing.push("supported SMS_PROVIDER (smsc or generic)");
   if (process.env.DATABASE_SSL !== "true") missing.push("DATABASE_SSL=true");
