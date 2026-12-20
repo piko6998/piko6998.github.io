@@ -28,7 +28,7 @@ if (process.env.NODE_ENV === "production") {
   const provider = String(process.env.SMS_PROVIDER || "smsc").toLowerCase();
   const missing = [
     "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
-    "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
+    "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
   ].filter(key => !process.env[key]);
   if (provider === "smsc" && !process.env.SMSC_API_KEY && !(process.env.SMSC_LOGIN && process.env.SMSC_PASSWORD)) {
     missing.push("SMSC_API_KEY (or SMSC_LOGIN + SMSC_PASSWORD)");
@@ -638,9 +638,15 @@ app.get("/v1/requests/:id/photos/:photoId/view-url", { preHandler: auth }, async
   if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Хранилище пока не настроено");
   const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
   if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const photo = await db.query("SELECT storage_key FROM request_photos WHERE id=$1 AND request_id=$2", [request.params.photoId, item.id]);
+  const photo = await db.query("SELECT storage_key,content_type FROM request_photos WHERE id=$1 AND request_id=$2", [request.params.photoId, item.id]);
   if (!photo.rowCount) return fail(reply, 404, "PHOTO_NOT_FOUND", "Фотография не найдена");
-  const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: photo.rows[0].storage_key }), { expiresIn: 120 });
+  const url = await getSignedUrl(s3, new GetObjectCommand({
+    Bucket: process.env.S3_BUCKET,
+    Key: photo.rows[0].storage_key,
+    ResponseContentType: photo.rows[0].content_type,
+    ResponseContentDisposition: "inline",
+    ResponseCacheControl: "private, no-store, max-age=0"
+  }), { expiresIn: 120 });
   return { ok: true, url, expiresInSeconds: 120 };
 });
 
