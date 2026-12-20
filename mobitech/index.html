@@ -997,7 +997,8 @@
             font-style: italic;
             margin-bottom: 20px;
             line-height: 1.8;
-            position: relative;            z-index: 2;
+            position: relative;
+            z-index: 2;
         }
         .review-author {
             display: flex;
@@ -1625,140 +1626,6 @@
             .time-slots { grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); }
             .time-slot { padding: 12px 5px; font-size: 0.8rem; }
         }
-
-    /* ===== MOBITECH / MODERN VISUAL REFRESH ===== */
-    :root {
-      --black:#101828; --silver:#dbeafe; --silver-mid:#94a3b8; --silver-dark:#64748b;
-      --text-gray:#667085; --text-dark:#172033;
-      --font-display:'Montserrat',sans-serif; --font-body:'Inter',sans-serif;
-      --accent:#2563eb; --accent-dark:#1d4ed8; --surface:#ffffff; --page:#f5f7fb;
-      --line:#e7ebf2; --shadow:0 18px 55px rgba(20,35,65,.09);
-    }
-    html { scroll-behavior:smooth; scroll-padding-top:100px; }
-    body { background:var(--page)!important; color:var(--text-dark)!important; font-family:var(--font-body)!important; overflow-x:hidden!important; }
-    .phone-loader { display:none!important; }
-    .site-content { opacity:1!important; visibility:visible!important; transform:none!important; }
-    .cursor { display:none!important; }
-    .scroll-progress { height:3px!important; background:linear-gradient(90deg,#60a5fa,#2563eb)!important; z-index:9999; }
-    header { position:sticky!important; top:0; z-index:1000; width:100%; min-height:82px; padding:14px clamp(20px,5vw,76px)!important; display:flex!important; align-items:center!important; justify-content:space-between!important; gap:24px; background:rgba(255,255,255,.92)!important; border-bottom:1px solid rgba(226,232,240,.9)!important; box-shadow:0 5px 24px rgba(15,23,42,.045)!important; backdrop-filter:blur(18px); }
-    .logo-text { color:#172033!important; font-size:1.55rem!important; font-weight:900!important; letter-spacing:-1.3px!important; }
-    .logo-text span { color:var(--accent)!important; }
-    .header-right { display:flex!important; align-items:center!important; gap:24px!important; }
-    .status-badge { background:#ecfdf3!important; color:#16834b!important; border:1px solid #c8f1d8!important; border-radius:30px!important; padding:8px 13px!important; font-size:.78rem!important; }
-    .status-dot { background:#22c55e!important; box-shadow:0 0 0 4px rgba(34,197,94,.12)!important; }
-    .contact-info { display:flex!important; flex-direction:column!important; gap:3px!important; }
-    .contact-info .phone { color:#172033!important; font-size:1rem!important; font-weight:800!important; text-decoration:none!important; }
-    .contact-info .schedule { color:#7b8799!important; font-size:.72rem!important; }
-    .btn-call { background:var(--accent)!important; color:#fff!important; border:0!important; border-radius:12px!important; padding:13px 20px!important; font-weight:700!important; box-shadow:0 8px 18px rgba(37,99,235,.2)!important; transition:.2s!important; }
-    .btn-call:hover,.btn-primary:hover,.form-btn:hover { background:var(--accent-dark)!important; transform:translateY(-2px); }
-    .hero { min-height:570px!important; padding:110px clamp(22px,8vw,130px)!important; display:flex!important; align-items:center!important; background:radial-gradient(circle at 78% 30%,rgba(96,165,250,.22),transparent 30%),linear-gradient(120deg,#101b32 0%,#172b4d 55%,#1e40af 130%)!important; position:relative; overflow:hidden; }
-    .hero:after { content:'M'; position:absolute; right:8%; top:4%; font-size:clamp(240px,36vw,520px); line-height:1; font-weight:900; color:rgba(255,255,255,.035); pointer-events:none; }
-    #particles-canvas { opacity:.22!important; }
-    .hero-content { max-width:760px!important; position:relative; z-index:2; }
-    .hero-subtitle { color:#93c5fd!important; font-size:.78rem!important; font-weight:800!important; letter-spacing:2px!important; text-transform:uppercase; margin-bottom:22px!important; }
-    .hero h1 { color:#fff!important; font-size:clamp(2.7rem,6vw,5.1rem)!important; line-height:1.04!important; letter-spacing:-3px!important; font-weight:900!important; margin:0 0 22px!important; }
-    .hero p { color:#d5e1f4!important; font-size:1.08rem!important; line-height:1.8!important; max-width:620px!important; }
-    .hero-buttons { display:flex!important; flex-wrap:wrap; gap:13px!important; margin-top:32px!important; }
-    .btn { border-radius:13px!important; padding:15px 23px!important; border:1px solid rgba(255,255,255,.28)!important; color:#fff!important; font-weight:700!important; background:rgba(255,255,255,.08)!important; transition:.2s!important; }
-    .btn-primary { background:var(--accent)!important; border-color:var(--accent)!important; box-shadow:0 12px 25px rgba(37,99,235,.28)!important; }
-    section { padding:92px clamp(20px,6vw,90px)!important; }
-    section h2 { color:#172033!important; font-size:clamp(2rem,4vw,3rem)!important; font-weight:850!important; letter-spacing:-1.5px!important; text-align:center!important; margin:0 0 46px!important; }
-    .services,.about,.reviews,.process,.features,.map-section { background:var(--page)!important; }
-    .services-grid { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:18px!important; max-width:1250px; margin:auto; }
-    .service-card,.feature-item,.process-step { background:#fff!important; border:1px solid var(--line)!important; border-radius:22px!important; padding:28px!important; box-shadow:0 8px 30px rgba(20,35,65,.035)!important; transition:transform .25s,box-shadow .25s!important; }
-    .service-card:hover,.feature-item:hover,.process-step:hover { transform:translateY(-6px)!important; box-shadow:var(--shadow)!important; }
-    .service-icon,.feature-icon { width:54px!important; height:54px!important; display:grid!important; place-items:center!important; background:#eff6ff!important; color:var(--accent)!important; border-radius:16px!important; font-size:1.65rem!important; margin-bottom:23px!important; }
-    .service-number { color:#8da2c1!important; font-size:.68rem!important; letter-spacing:1.2px!important; font-weight:800!important; }
-    .service-card h3,.feature-item h3,.process-step h3 { color:#172033!important; font-size:1.15rem!important; font-weight:800!important; margin:13px 0 10px!important; }
-    .service-card p,.feature-item p,.process-step p { color:#69778d!important; line-height:1.75!important; font-size:.92rem!important; }
-    .about { padding-top:80px!important; padding-bottom:80px!important; }
-    .about-content { max-width:1180px!important; margin:auto!important; gap:55px!important; align-items:center!important; }
-    .about-text h2 { text-align:left!important; margin-bottom:22px!important; }
-    .about-text p { color:#667085!important; line-height:1.9!important; font-size:1rem!important; }
-    .about-visual { min-height:340px!important; border-radius:28px!important; background:radial-gradient(circle at 70% 20%,rgba(147,197,253,.5),transparent 35%),linear-gradient(135deg,#13264a,#2563eb)!important; box-shadow:var(--shadow)!important; border:0!important; }
-    .about-visual-text { color:#fff!important; font-size:1rem!important; line-height:2!important; letter-spacing:2px!important; }
-    .about-visual-text strong { font-size:2.6rem!important; letter-spacing:-2px!important; }
-    .brands-marquee { background:#fff!important; border-top:1px solid var(--line)!important; border-bottom:1px solid var(--line)!important; padding:24px 0!important; }
-    .marquee-track span { color:#8a96a9!important; font-weight:800!important; font-size:1.15rem!important; }
-    .commission { background:linear-gradient(120deg,#101b32,#172b4d)!important; color:#fff!important; }
-    .commission h2 { color:#fff!important; }
-    .commission-content { max-width:1100px!important; margin:auto!important; }
-    .commission-text p { color:#d5e1f4!important; font-size:1.05rem!important; line-height:1.8!important; }
-    .commission-list { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 28px!important; margin-top:25px!important; }
-    .commission-list li { color:#eef4ff!important; background:rgba(255,255,255,.07)!important; border:1px solid rgba(255,255,255,.1)!important; padding:16px 18px!important; border-radius:13px!important; }
-    .reviews-layout { max-width:1150px!important; margin:auto!important; gap:25px!important; }
-    .review-form-card,.reviews-list { background:#fff!important; border:1px solid var(--line)!important; border-radius:22px!important; padding:28px!important; box-shadow:0 8px 30px rgba(20,35,65,.04)!important; }
-    .review-form-card h3 { color:#172033!important; }
-    input,select,textarea { border:1px solid #dce3ee!important; background:#f9fbfe!important; color:#172033!important; border-radius:12px!important; padding:14px 15px!important; outline:none!important; transition:border .2s,box-shadow .2s!important; }
-    input:focus,select:focus,textarea:focus { border-color:#60a5fa!important; box-shadow:0 0 0 4px rgba(37,99,235,.1)!important; }
-    .review-submit,.form-btn { border:0!important; border-radius:13px!important; background:var(--accent)!important; color:#fff!important; padding:15px 22px!important; font-weight:800!important; box-shadow:0 10px 22px rgba(37,99,235,.18)!important; transition:.2s!important; }
-    .process-grid,.features-grid { max-width:1200px!important; margin:auto!important; gap:18px!important; }
-    .process-num { color:#2563eb!important; font-size:2rem!important; font-weight:900!important; }
-    .contact-form-section { background:linear-gradient(120deg,#101b32,#172b4d)!important; }
-    .contact-form-section h2 { color:#fff!important; }
-    .form-wrapper { max-width:760px!important; margin:auto!important; background:#fff!important; border:0!important; border-radius:24px!important; padding:clamp(22px,4vw,42px)!important; box-shadow:0 25px 70px rgba(0,0,0,.2)!important; }
-    .form-group label,.calendar-label { color:#344054!important; font-weight:750!important; margin-bottom:9px!important; display:block!important; }
-    .form-group { margin-bottom:20px!important; }
-    .calendar-section { margin:24px 0!important; }
-    .date-tab,.time-slot,.date-tabs button,.time-slots button { border-radius:11px!important; }
-    .date-tab.active,.time-slot.active,.date-tabs .active,.time-slots .active { background:var(--accent)!important; color:#fff!important; border-color:var(--accent)!important; }
-    .form-success { color:#166534!important; background:#f0fdf4!important; border-radius:14px!important; padding:20px!important; }
-    .map-section { background:#f5f7fb!important; }
-    .map-wrapper { max-width:1100px!important; margin:auto!important; background:#fff!important; border:1px solid var(--line)!important; border-radius:24px!important; padding:clamp(22px,4vw,42px)!important; box-shadow:var(--shadow)!important; }
-    .map-info h3 { color:#172033!important; font-size:1.5rem!important; }
-    .map-info-row { border-bottom:1px solid var(--line)!important; padding:15px 0!important; }
-    .map-info-row .label { color:#8a96a9!important; }
-    .map-info-row .value { color:#344054!important; }
-    .map-open-btn { display:inline-flex!important; margin-top:22px!important; background:var(--accent)!important; color:#fff!important; border-radius:12px!important; padding:13px 20px!important; font-weight:750!important; }
-    footer { background:#0d1729!important; color:#dbe6f7!important; padding:45px clamp(20px,6vw,90px)!important; text-align:center!important; }
-    footer p,footer span,footer .footer-schedule { color:#b5c3d8!important; }
-    footer strong { color:#fff!important; }
-    .footer-contacts { display:flex!important; flex-wrap:wrap; justify-content:center!important; gap:18px!important; margin:18px 0!important; }
-    .footer-contacts a { color:#fff!important; }
-    .floating-actions { right:22px!important; bottom:22px!important; gap:12px!important; }
-    .float-btn { width:54px!important; height:54px!important; border-radius:18px!important; box-shadow:0 10px 25px rgba(15,23,42,.22)!important; }
-    .float-tg { background:#229ed9!important; }
-    .float-call { background:var(--accent)!important; }
-    .reveal { opacity:1!important; transform:none!important; }
-    @media(max-width:1000px) { .services-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; } .header-right { gap:12px!important; } }
-    @media(max-width:680px) {
-      header { min-height:70px!important; padding:12px 17px!important; }
-      .header-right { gap:9px!important; }
-      .status-badge,.contact-info .schedule { display:none!important; }
-      .contact-info .phone { font-size:.82rem!important; }
-      .btn-call { padding:10px 12px!important; font-size:.78rem!important; }
-      .hero { min-height:520px!important; padding:82px 22px!important; }
-      .hero h1 { font-size:clamp(2.5rem,11vw,3.8rem)!important; letter-spacing:-2px!important; }
-      .hero p { font-size:.98rem!important; }
-      section { padding:68px 18px!important; }
-      section h2 { margin-bottom:30px!important; }
-      .services-grid,.commission-list,.process-grid,.features-grid { grid-template-columns:1fr!important; }
-      .service-card,.feature-item,.process-step { padding:23px!important; }
-      .about-content { display:flex!important; flex-direction:column!important; }
-      .about-text h2 { text-align:center!important; }
-      .about-visual { width:100%!important; min-height:260px!important; }
-      .reviews-layout { display:flex!important; flex-direction:column!important; }
-      .form-wrapper { padding:21px!important; }
-      .footer-contacts { flex-direction:column!important; gap:9px!important; }
-      .floating-actions { right:14px!important; bottom:14px!important; }
-    }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
-
-
-        /* Выбор времени в виде двух независимых барабанов */
-        .clock-picker { display:flex!important; align-items:center!important; justify-content:center!important; gap:16px!important; padding:8px 0!important; }
-        .clock-wheel-group { width:104px; text-align:center; }
-        .clock-wheel-caption { color:#8290a4; font:700 .65rem var(--font-mono); letter-spacing:2px; margin-bottom:8px; }
-        .clock-wheel { height:220px; overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y mandatory; scrollbar-width:none; border-top:1px solid #dce3ee; border-bottom:1px solid #dce3ee; background:linear-gradient(180deg,#f8faff 0%,#fff 28%,#fff 72%,#f8faff 100%); }
-        .clock-wheel::-webkit-scrollbar { display:none; }
-        .clock-wheel-list { padding:88px 0; }
-        .clock-wheel-item { display:flex; align-items:center; justify-content:center; width:100%; height:44px; padding:0; border:0; border-radius:0!important; background:transparent!important; color:#98a2b3; font:500 1.15rem var(--font-mono); cursor:pointer; scroll-snap-align:center; box-shadow:none!important; }
-        .clock-wheel-item.is-selected { color:#172033; font-size:1.55rem; font-weight:850; background:#eaf2ff!important; border-top:1px solid #d7e6ff; border-bottom:1px solid #d7e6ff; }
-        .clock-separator { color:#344054; font:700 2rem var(--font-mono); padding-top:18px; }
-        .clock-hint { color:#98a2b3; text-align:center; font-size:.72rem; margin-top:5px; }
-        .clock-empty { grid-column:1/-1; padding:24px 12px; text-align:center; color:#667085; border:1px dashed #d0d5dd; border-radius:12px; }
-        @media(max-width:400px) { .clock-wheel-group{width:90px}.clock-picker{gap:10px!important}.clock-wheel{height:198px}.clock-wheel-list{padding:77px 0}.clock-wheel-item{height:44px} }
-
     </style>
 </head>
 <body>
@@ -1989,17 +1856,9 @@
 
                     <div class="calendar-section">
                         <label class="calendar-label">Выберите время визита *</label>
-                        <div class="time-slots clock-picker" id="timeSlots">
-                            <div class="clock-wheel-group">
-                                <div class="clock-wheel-caption">ЧАСЫ</div>
-                                <div class="clock-wheel" id="hourWheel" aria-label="Выбор часа"></div>
-                            </div>
-                            <div class="clock-separator">:</div>
-                            <div class="clock-wheel-group">
-                                <div class="clock-wheel-caption">МИНУТЫ</div>                                <div class="clock-wheel" id="minuteWheel" aria-label="Выбор минут"></div>
-                            </div>
+                        <div class="time-slots" id="timeSlots">
+                            <div class="time-slots-empty">Сначала выберите дату</div>
                         </div>
-                        <div class="clock-hint">Прокручивайте колёсики вверх или вниз</div>
                     </div>
 
                     <input type="hidden" name="visitDate" id="visitDateInput" required>
@@ -2225,97 +2084,56 @@
             }
 
             function renderTimeSlots() {
-                const hourWheel = document.getElementById('hourWheel');
-                const minuteWheel = document.getElementById('minuteWheel');
                 timeSlots.innerHTML = '';
 
+                // Текущее время + 30 минут (буфер)
                 const now = new Date();
                 const todayKey = formatDateKey(now);
-                const cutoff = new Date(now.getTime() + 30 * 60 * 1000);
-                const available = {};
-                for (let h = 10; h <= 20; h++) {
-                    available[h] = [];
-                    for (let m = 0; m <= 50; m += 10) {
-                        const candidate = new Date(`${selectedDate}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`);
-                        if (selectedDate !== todayKey || candidate > cutoff) available[h].push(m);
+                const bufferMs = 30 * 60 * 1000;
+                const cutoff = new Date(now.getTime() + bufferMs);
+                const cutoffH = cutoff.getHours();
+                const cutoffM = cutoff.getMinutes();
+
+                let hasAvailable = false;
+
+                ALL_SLOTS.forEach(slot => {
+                    const [h, m] = slot.split(':').map(Number);
+                    let isPast = false;
+
+                    // Если выбран сегодня — проверяем прошло ли время
+                    if (selectedDate === todayKey) {
+                        if (h < cutoffH || (h === cutoffH && m < cutoffM)) {
+                            isPast = true;
+                        }
                     }
-                }
-                const hours = Object.keys(available).map(Number).filter(h => available[h].length);
-                if (!hours.length) {
-                    timeSlots.innerHTML = '<div class="clock-empty">На выбранную дату свободного времени больше нет. Выберите другой день.</div>';
-                    selectedTime = null;
-                    visitTimeInput.value = '';
-                    return;
-                }
 
-                let hour = selectedTime ? Number(selectedTime.split(':')[0]) : hours[0];
-                if (!hours.includes(hour)) hour = hours[0];
-                let minute = selectedTime ? Number(selectedTime.split(':')[1]) : available[hour][0];
-                if (!available[hour].includes(minute)) minute = available[hour][0];
+                    const el = document.createElement('div');
+                    el.className = 'time-slot';
+                    el.textContent = slot;
+                    el.dataset.time = slot;
 
-                const hourGroup = document.createElement('div');
-                hourGroup.className = 'clock-wheel-group';
-                hourGroup.innerHTML = '<div class="clock-wheel-caption">ЧАСЫ</div><div class="clock-wheel" id="hourWheel" aria-label="Выбор часа"></div>';
-                const separator = document.createElement('div');
-                separator.className = 'clock-separator';
-                separator.textContent = ':';
-                const minuteGroup = document.createElement('div');
-                minuteGroup.className = 'clock-wheel-group';
-                minuteGroup.innerHTML = '<div class="clock-wheel-caption">МИНУТЫ</div><div class="clock-wheel" id="minuteWheel" aria-label="Выбор минут"></div>';
-                timeSlots.append(hourGroup, separator, minuteGroup);
+                    if (isPast) {
+                        el.classList.add('past');
+                        el.title = 'Время уже прошло';
+                    } else {
+                        hasAvailable = true;
+                        el.addEventListener('click', () => selectTime(slot));
+                    }
 
-                const hWheel = hourGroup.querySelector('#hourWheel');
-                const mWheel = minuteGroup.querySelector('#minuteWheel');
-                function commit() {
-                    selectedTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-                    visitTimeInput.value = selectedTime;
+                    timeSlots.appendChild(el);
+                });
+
+                if (!hasAvailable) {
+                    timeSlots.innerHTML = '<div class="time-slots-empty">На сегодня свободного времени больше нет. Выберите другой день.</div>';
                 }
-                function drawWheel(wheel, values, selected, formatter, onChange) {
-                    wheel.innerHTML = '<div class="clock-wheel-list">' + values.map(value =>
-                        `<button type="button" class="clock-wheel-item${value === selected ? ' is-selected' : ''}" data-value="${value}">${formatter(value)}</button>`
-                    ).join('') + '</div>';
-                    const list = wheel.querySelector('.clock-wheel-list');
-                    const centerSelected = () => {
-                        const index = values.indexOf(selected);
-                        wheel.scrollTop = index * 44;
-                    };
-                    wheel.querySelectorAll('.clock-wheel-item').forEach(button => {
-                        button.addEventListener('click', () => {
-                            const value = Number(button.dataset.value);
-                            wheel.scrollTo({top: values.indexOf(value) * 44, behavior: 'smooth'});
-                            onChange(value);
-                        });
-                    });
-                    let scrollTimer;
-                    wheel.addEventListener('scroll', () => {
-                        clearTimeout(scrollTimer);
-                        scrollTimer = setTimeout(() => {
-                            const index = Math.max(0, Math.min(values.length - 1, Math.round(wheel.scrollTop / 44)));
-                            const value = values[index];
-                            if (value !== selected) onChange(value);
-                        }, 100);
-                    }, {passive:true});
-                    requestAnimationFrame(centerSelected);
-                }
-                function drawHours() {
-                    drawWheel(hWheel, hours, hour, value => String(value).padStart(2, '0'), value => {
-                        hour = value;
-                        if (!available[hour].includes(minute)) minute = available[hour][0];
-                        drawHours();
-                        drawMinutes();
-                        commit();
-                    });
-                }
-                function drawMinutes() {
-                    drawWheel(mWheel, available[hour], minute, value => String(value).padStart(2, '0'), value => {
-                        minute = value;
-                        mWheel.querySelectorAll('.clock-wheel-item').forEach(item => item.classList.toggle('is-selected', Number(item.dataset.value) === minute));
-                        commit();
-                    });
-                }
-                drawHours();
-                drawMinutes();
-                commit();
+            }
+
+            function selectTime(time) {
+                selectedTime = time;
+                visitTimeInput.value = time;
+                document.querySelectorAll('.time-slot').forEach(el => {
+                    el.classList.toggle('active', el.dataset.time === time);
+                });
             }
 
             renderDates();
