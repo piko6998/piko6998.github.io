@@ -30,6 +30,13 @@ test("static site does not contain API credentials", () => {
   assert.doesNotMatch(config, /password|secret|api[_-]?key|token/i);
 });
 
+test("HTTP API override is allowed only on localhost and only to loopback", () => {
+  assert.ok(config.includes('new Set(["localhost", "127.0.0.1"])'));
+  assert.ok(config.includes("new URLSearchParams(window.location.search).get(\"api\")"));
+  assert.ok(config.includes("127\\.0\\.0\\.1"));
+  assert.ok(config.includes('API_BASE_URL: ""'));
+});
+
 test("SMS login includes the privacy consent flag", () => {
   assert.ok(js.includes("body:{phone,privacyAccepted:true}"));
 });
