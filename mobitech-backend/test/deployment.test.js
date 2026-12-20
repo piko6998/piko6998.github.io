@@ -15,6 +15,9 @@ test("free local compose publishes API on loopback only and uses no paid service
   const localCompose = await readFile(new URL("../docker-compose.yml", import.meta.url), "utf8");
   const localEnv = await readFile(new URL("../.env.local.example", import.meta.url), "utf8");
   assert.ok(localCompose.includes('"127.0.0.1:8080:8080"'));
+  for (const migration of ["001_initial_schema.sql", "002_privacy_consent.sql", "003_email_retry_queue.sql", "004_otp_destination_length.sql"]) {
+    assert.ok(localCompose.includes(migration), "Missing local database migration: " + migration);
+  }
   assert.ok(localEnv.includes("NODE_ENV=development"));
   assert.ok(localEnv.includes("SMS_PROVIDER=console"));
   assert.ok(localEnv.includes("PRIVACY_POLICY_VERSION=draft-local-test"));
