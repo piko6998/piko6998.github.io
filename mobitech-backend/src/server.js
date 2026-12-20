@@ -410,7 +410,13 @@ app.post("/v1/me/email/start", {
   if (!emailPattern.test(email)) return fail(reply, 400, "EMAIL_INVALID", "Введите корректную почту");
   const exists = await db.query("SELECT id FROM accounts WHERE email=$1 AND id<>$2", [email, request.account.id]);
   if (exists.rowCount) return fail(reply, 409, "EMAIL_IN_USE", "Эта почта уже привязана к другому аккаунту");
-  const code = await createOtp("email_add", `${request.account.id}:${email}`);
+  const destination = `${request.account.id}:${email}`;
+  const recent = await db.query(
+    "SELECT count(*)::int AS count FROM otp_challenges WHERE purpose='email_add' AND destination=$1 AND created_at>now()-interval '15 minutes'",
+    [destination]
+  );
+  if (recent.rows[0].count >= 3) return fail(reply, 429, "OTP_LIMIT", "Слишком много запросов кода. Попробуйте позже");
+  const code = await createOtp("email_add", destination);
   try {
     await sendEmail(email, "Подтверждение почты — МобиTech", `Код подтверждения: ${code}\nОн действует 5 минут. Если вы не запрашивали код, проигнорируйте письмо.`);
   } catch (error) {
@@ -786,3 +792,24 @@ await app.listen({ port, host: "0.0.0.0" });
 const emailWorkerTimer = setInterval(() => { void processEmailNotifications(); }, 30_000);
 emailWorkerTimer.unref();
 void processEmailNotifications();
+
+async function cleanupExpiredAuthRecords() {
+  try {
+    const [otp, sessions] = await Promise.all([
+      db.query(
+        "DELETE FROM otp_challenges WHERE (consumed_at IS NOT NULL AND consumed_at < now()-interval '1 day') OR expires_at < now()-interval '1 day'"
+      ),
+      db.query(
+        "DELETE FROM account_sessions WHERE (revoked_at IS NOT NULL AND revoked_at < now()-interval '30 days') OR expires_at < now()-interval '30 days'"
+      )
+    ]);
+    if (otp.rowCount || sessions.rowCount) {
+      app.log.info({ deletedOtpChallenges: otp.rowCount, deletedSessions: sessions.rowCount }, "Expired authentication records cleaned up");
+    }
+  } catch (error) {
+    app.log.error({ err: error }, "Authentication cleanup failed");
+  }
+}
+const authCleanupTimer = setInterval(() => { void cleanupExpiredAuthRecords(); }, 60 * 60 * 1000);
+authCleanupTimer.unref();
+void cleanupExpiredAuthRecords();
