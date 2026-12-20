@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const compose = await readFile(new URL("../docker-compose.production.yml", import.meta.url), "utf8");
+const caddy = await readFile(new URL("../Caddyfile", import.meta.url), "utf8");
+const env = await readFile(new URL("../.env.production.example", import.meta.url), "utf8");
+const dockerignore = await readFile(new URL("../.dockerignore", import.meta.url), "utf8");
+const backup = await readFile(new URL("../scripts/backup-db.sh", import.meta.url), "utf8");
+const cors = await readFile(new URL("../infra/yandex-object-storage-cors.json", import.meta.url), "utf8");
+
+test("production database is not published to the public host", () => {
+  const dbBlock = compose.split(/^  api:/m)[0];
+  assert.ok(dbBlock.includes("networks:\n      - data"));
+  assert.ok(!/^    ports:/m.test(dbBlock));
+  assert.ok(compose.includes("internal: true"));
+  assert.ok(compose.includes('DATABASE_NETWORK_PRIVATE: "true"'));
+  assert.ok(compose.includes('DATABASE_SSL: "false"'));
+});
+
+test("only Caddy publishes web ports and forwards to API privately", () => {
+  assert.ok(compose.includes('"80:80"'));
+  assert.ok(compose.includes('"443:443"'));
+  assert.ok(!compose.includes('"8080:8080"'));
+  assert.ok(caddy.includes("reverse_proxy api:8080"));
+  assert.ok(caddy.includes("{$API_DOMAIN}"));
+});
+
+test("production environment has no committed real credentials", () => {
+  assert.ok(env.includes("postbox.cloud.yandex.net"));
+  assert.ok(env.includes("storage.yandexcloud.net"));
+  assert.ok(env.includes("REPLACE_WITH_SMSC_API_KEY"));
+  assert.ok(dockerignore.includes(".env.*"));
+  assert.ok(dockerignore.includes(".git"));
+});
+
+test("database backups are compressed, encrypted and sent to a separate bucket", () => {
+  assert.ok(backup.includes("pg_dump"));
+  assert.ok(backup.includes("gzip -1"));
+  assert.ok(backup.includes("openssl enc -aes-256-cbc"));
+  assert.ok(backup.includes("BACKUP_BUCKET"));
+  assert.ok(backup.includes("aws s3 cp"));
+});
+
+test("photo bucket CORS permits only this site and signed PUT uploads", () => {
+  const parsed = JSON.parse(cors);
+  assert.deepEqual(parsed.CORSRules[0].AllowedOrigins, ["https://piko6998.github.io"]);
+  assert.deepEqual(parsed.CORSRules[0].AllowedMethods, ["PUT"]);
+});
