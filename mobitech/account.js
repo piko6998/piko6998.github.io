@@ -129,8 +129,16 @@
         '</div><div class="divider"></div><h3>Фотографии</h3>'+photoHtml;
       $("detailContent").querySelectorAll("[data-photo-id]").forEach(link=>link.addEventListener("click",async ev=>{
         ev.preventDefault();
-        try { const result=await api("/v1/requests/"+encodeURIComponent(id)+"/photos/"+encodeURIComponent(link.dataset.photoId)+"/view-url"); window.open(result.url,"_blank","noopener,noreferrer"); }
-        catch(e){toast(e.message,true);}
+        const popup=window.open("about:blank","_blank");
+        if(popup) popup.opener=null;
+        try {
+          const result=await api("/v1/requests/"+encodeURIComponent(id)+"/photos/"+encodeURIComponent(link.dataset.photoId)+"/view-url");
+          if(popup) popup.location.href=result.url;
+          else toast("Браузер заблокировал новое окно. Разрешите открытие вкладок и повторите попытку.",true);
+        } catch(e) {
+          if(popup) popup.close();
+          toast(e.message,true);
+        }
       }));
       $("staffControls").classList.toggle("hidden",!state.isStaff);
       if(state.isStaff) {
@@ -217,13 +225,14 @@
       const payload={service:$("service").value,device:$("device").value,model:$("model").value.trim(),issueDescription:$("issue").value.trim()};
       if(scheduled) payload.scheduledAt=new Date(scheduled).toISOString();
       const data=await api("/v1/requests",{method:"POST",body:payload});
+      let photoWarning="";
       if(files.length) {
         try { await uploadPhotos(data.request.id,files); }
-        catch(e){toast("Заявка создана, но не все фото загрузились: "+e.message,true);}
+        catch(e){photoWarning=" Загрузка фото не завершена: "+e.message;}
       }
       $("requestForm").reset();
       await loadRequests(); await openRequest(data.request.id);
-      toast("Заявка создана.");
+      toast(photoWarning ? "Заявка создана."+photoWarning : "Заявка создана.",Boolean(photoWarning));
     } catch(e){toast(e.message,true);}
     finally{button.disabled=false;button.textContent="Отправить заявку";}
   }
