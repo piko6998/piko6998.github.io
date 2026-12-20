@@ -4,8 +4,6 @@
 
 BEGIN;
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-
 DO $$ BEGIN
   CREATE TYPE account_role AS ENUM ('customer', 'technician', 'admin');
 EXCEPTION WHEN duplicate_object THEN NULL;
