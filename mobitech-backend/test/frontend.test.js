@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const html = await readFile(new URL("../../mobitech/account.html", import.meta.url), "utf8");
 const js = await readFile(new URL("../../mobitech/account.js", import.meta.url), "utf8");
 const config = await readFile(new URL("../../mobitech/config.js", import.meta.url), "utf8");
+const home = await readFile(new URL("../../mobitech/index.html", import.meta.url), "utf8");
+const privacy = await readFile(new URL("../../mobitech/privacy.html", import.meta.url), "utf8");
 
 test("customer portal includes authentication, profile, requests, photos, and chat", () => {
   for (const id of ["authForm","phone","otpCode","privacyAccepted","profileForm","emailForm","requestForm","photos","requestList","messagesBox","messageForm"]) {
@@ -30,4 +32,10 @@ test("static site does not contain API credentials", () => {
 
 test("SMS login includes the privacy consent flag", () => {
   assert.ok(js.includes("body:{phone,privacyAccepted:true}"));
+});
+
+test("homepage links to the account and privacy page is clearly marked as a draft", () => {
+  assert.ok(home.includes('href="./account.html"'));
+  assert.ok(privacy.includes("Черновик для владельца сервисного центра"));
+  assert.ok(privacy.includes("[указать"));
 });
