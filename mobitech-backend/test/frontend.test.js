@@ -35,6 +35,8 @@ test("HTTP API override is allowed only on localhost and only to loopback", () =
   assert.ok(config.includes("new URLSearchParams(window.location.search).get(\"api\")"));
   assert.ok(config.includes("127\\.0\\.0\\.1"));
   assert.ok(config.includes('API_BASE_URL: ""'));
+  assert.ok(js.includes('const localWebsite = ["localhost", "127.0.0.1"].includes(window.location.hostname)'));
+  assert.ok(js.includes("localApi"));
 });
 
 test("SMS login includes the privacy consent flag", () => {
