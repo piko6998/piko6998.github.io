@@ -119,7 +119,10 @@
         ?'<div class="estimate-box"><div class="detail-label">Предварительная стоимость</div><div class="price">'+money(r.estimate_min_rub)+' – '+money(r.estimate_max_rub)+'</div><div class="muted">'+esc(r.estimate_note||"Итоговая стоимость может измениться после диагностики.")+'</div></div>'
         :'<div class="estimate-box"><div class="detail-label">Стоимость</div><div class="muted">Мастер ещё не подготовил предварительную оценку. Она появится здесь после диагностики.</div></div>';
       const photoHtml=(data.photos||[]).length?'<div class="photos">'+(data.photos||[]).map((p,i)=>'<a href="#" class="photo-link" data-photo-id="'+esc(p.id)+'">Фото '+(i+1)+' · открыть</a>').join("")+'</div>':'<div class="muted">Фотографии не приложены.</div>';
-      $("detailContent").innerHTML=estimate+
+      const customerHtml=state.isStaff&&data.customer
+        ? '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Клиент</span><div class="detail-value">'+esc(data.customer.full_name)+' · '+esc(data.customer.phone_e164)+(data.customer.email?' · '+esc(data.customer.email):'')+'</div></div>'
+        : "";
+      $("detailContent").innerHTML=estimate+customerHtml+
         '<div class="detail-grid">'+
         '<div class="detail-item"><span class="detail-label">Услуга</span><div class="detail-value">'+esc(r.service)+'</div></div>'+
         '<div class="detail-item"><span class="detail-label">Устройство</span><div class="detail-value">'+esc([r.device,r.model].filter(Boolean).join(" · ")||"Не указано")+'</div></div>'+
