@@ -32,7 +32,7 @@ if (process.env.NODE_ENV === "production") {
   ];
   const placeholders = valuesThatMustBeReplaced.filter(key => {
     const value = String(process.env[key] || "");
-    return /REPLACE_WITH|CHANGE_ME|example\\.(ru|com)/i.test(value);
+    return /REPLACE_WITH|CHANGE_ME/i.test(value) || value.includes("example.ru") || value.includes("example.com");
   });
   if (placeholders.length) {
     throw new Error("Production startup blocked: replace template values for " + placeholders.join(", ") + ".");
