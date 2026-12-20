@@ -31,6 +31,9 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes('CONSENT_REQUIRED'));
   assert.ok(server.includes('processEmailNotifications'));
   assert.ok(server.includes('attempts < 10'));
+  assert.ok(server.includes("Статус заявки изменён"));
+  assert.ok(server.includes("FOR UPDATE"));
+  assert.ok(server.includes("PUBLIC_ACCOUNT_URL must use HTTPS"));
   assert.ok(server.includes("Production startup blocked"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL must use HTTPS"));
