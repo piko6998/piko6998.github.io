@@ -21,6 +21,9 @@ services:
     volumes:
       - mobitech_pg:/var/lib/postgresql/data
       - ./database/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+      - ./database/002_privacy_consent.sql:/docker-entrypoint-initdb.d/002_privacy_consent.sql:ro
+      - ./database/003_email_retry_queue.sql:/docker-entrypoint-initdb.d/003_email_retry_queue.sql:ro
+      - ./database/004_otp_destination_length.sql:/docker-entrypoint-initdb.d/004_otp_destination_length.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mobitech -d mobitech"]
       interval: 5s
