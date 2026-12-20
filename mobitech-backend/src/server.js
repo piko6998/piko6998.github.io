@@ -206,13 +206,13 @@ app.post("/v1/auth/otp/verify", {
   const code = clean(request.body.code);
   const fullName = clean(request.body.fullName);
   if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Некорректный номер");
+  const valid = await verifyOtp("phone_sign_in", phone, code);
+  if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
   let result = await db.query("SELECT * FROM accounts WHERE phone_e164=$1 AND disabled_at IS NULL", [phone]);
   let account = result.rows[0];
   if (!account && fullName.length < 2) {
     return fail(reply, 400, "NAME_REQUIRED", "Для первой регистрации укажите имя");
   }
-  const valid = await verifyOtp("phone_sign_in", phone, code);
-  if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
   if (!account) {
     try {
       result = await db.query(
@@ -369,8 +369,13 @@ app.post("/v1/requests/:id/photos/complete", {
   } catch {
     return fail(reply, 400, "UPLOAD_MISSING", "Фотография ещё не загружена");
   }
-  if (object.ContentLength !== sizeBytes || object.ContentType !== contentType) {
-    return fail(reply, 400, "UPLOAD_MISMATCH", "Размер или формат загруженного файла не совпадает");
+  if (
+    object.ContentLength !== sizeBytes ||
+    object.ContentType !== contentType ||
+    object.Metadata?.requestid !== item.id ||
+    object.Metadata?.photoid !== photoId
+  ) {
+    return fail(reply, 400, "UPLOAD_MISMATCH", "Файл не совпадает с параметрами выданной ссылки");
   }
   const count = await db.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
   if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
@@ -463,6 +468,20 @@ app.get("/v1/staff/requests", { preHandler: [auth, staffOnly] }, async request =
      ORDER BY CASE WHEN r.status IN ('new','in_review') THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200`
   );
   return { ok: true, requests: result.rows };
+});
+
+app.patch("/v1/staff/requests/:id/status", {
+  preHandler: [auth, staffOnly],
+  schema: { body: { type: "object", required: ["status"], properties: {
+    status: { type: "string", enum: ["new","in_review","waiting_for_customer","estimated","accepted","in_repair","completed","cancelled"] }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  const result = await db.query(
+    "UPDATE repair_requests SET status=$1 WHERE id=$2 RETURNING *",
+    [request.body.status, request.params.id]
+  );
+  if (!result.rowCount) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  return { ok: true, request: result.rows[0] };
 });
 
 app.patch("/v1/staff/requests/:id/estimate", {
