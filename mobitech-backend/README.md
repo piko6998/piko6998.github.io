@@ -77,7 +77,7 @@
 Для стартового запуска на одной VM подготовлены:
 - `docker-compose.production.yml` — PostgreSQL в закрытой сети, API и Caddy reverse proxy;
 - `Caddyfile` — HTTPS-домен API;
-- `.env.production.example` и `.env.api.production.example` — отдельные наборы deployment/backup и API-секретов;
+- `.env.production.example` и `.env.api.production.example` — отдельные наборы deployment/backup и API-секретов (резервные ключи не попадают в API-контейнер);
 - `scripts/install-docker-ubuntu.sh` — установка Docker на Ubuntu 24.04;
 - `scripts/backup-db.sh` — сжатая и зашифрованная копия PostgreSQL в отдельный приватный бакет.
 
