@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../../mobitech/account.html", import.meta.url), "utf8");
+const js = await readFile(new URL("../../mobitech/account.js", import.meta.url), "utf8");
+const config = await readFile(new URL("../../mobitech/config.js", import.meta.url), "utf8");
+
+test("customer portal includes authentication, profile, requests, photos, and chat", () => {
+  for (const id of ["authForm","phone","otpCode","profileForm","emailForm","requestForm","photos","requestList","messagesBox","messageForm"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing portal element: " + id);
+  }
+  for (const route of ["/v1/auth/otp/start","/v1/auth/otp/verify","/v1/me/email/start","/v1/me/email/verify","/v1/requests","/photos/upload-url","/messages"]) {
+    assert.ok(js.includes(route), "Missing API integration: " + route);
+  }
+});
+
+test("technician workspace is role-gated in the client and API paths", () => {
+  assert.ok(html.includes('id="staffPanel"'));
+  assert.ok(html.includes('id="saveEstimate"'));
+  assert.ok(js.includes('["technician","admin"].includes(p.role)'));
+  assert.ok(js.includes("/v1/staff/requests"));
+  assert.ok(js.includes("/v1/staff/requests/"));
+});
+
+test("static site does not contain API credentials", () => {
+  assert.match(config, /API_BASE_URL:\s*""/);
+  assert.doesNotMatch(config, /password|secret|api[_-]?key|token/i);
+});
