@@ -39,8 +39,7 @@ if (process.env.NODE_ENV === "production") {
 if (process.env.NODE_ENV === "production") {
   const provider = String(process.env.SMS_PROVIDER || "smsc").toLowerCase();
   const missing = [
-    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
-    "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
+    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"
   ].filter(key => !process.env[key]);
   if (provider === "smsc" && !process.env.SMSC_API_KEY && !(process.env.SMSC_LOGIN && process.env.SMSC_PASSWORD)) {
     missing.push("SMSC_API_KEY (or SMSC_LOGIN + SMSC_PASSWORD)");
