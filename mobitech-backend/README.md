@@ -70,3 +70,15 @@
 ## Обновление существующей базы
 
 Для новой базы достаточно применить `database/001_initial_schema.sql`. Для базы, созданной по более ранней версии схемы, дополнительно по порядку применить `database/002_privacy_consent.sql`, `database/003_email_retry_queue.sql` и `database/004_otp_destination_length.sql`.
+
+
+## Production-развёртывание
+
+Для стартового запуска на одной VM подготовлены:
+- `docker-compose.production.yml` — PostgreSQL в закрытой сети, API и Caddy reverse proxy;
+- `Caddyfile` — HTTPS-домен API;
+- `.env.production.example` и `.env.api.production.example` — отдельные наборы deployment/backup и API-секретов;
+- `scripts/install-docker-ubuntu.sh` — установка Docker на Ubuntu 24.04;
+- `scripts/backup-db.sh` — сжатая и зашифрованная копия PostgreSQL в отдельный приватный бакет.
+
+**Важно:** это один сервер без автоматического переключения при отказе. Резервные копии позволяют восстановить данные, но не обеспечивают непрерывную работу. Подробный порядок запуска — в `DEPLOYMENT.md`, смета — в `COST-ESTIMATE.md`.
