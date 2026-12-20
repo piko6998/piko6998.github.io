@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS otp_challenges (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   purpose otp_purpose NOT NULL,
-  destination VARCHAR(254) NOT NULL,
+  destination VARCHAR(320) NOT NULL,
   code_hash TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 6),
