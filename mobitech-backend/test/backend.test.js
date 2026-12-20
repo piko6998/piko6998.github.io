@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const server = await readFile(new URL("../src/server.js", import.meta.url), "utf8");
+const schema = await readFile(new URL("../database/001_initial_schema.sql", import.meta.url), "utf8");
+
+test("customer account and repair workflow routes exist", () => {
+  for (const route of [
+    '"/v1/auth/otp/start"',
+    '"/v1/auth/otp/verify"',
+    '"/v1/me/email/start"',
+    '"/v1/me/email/verify"',
+    '"/v1/requests"',
+    '"/v1/requests/:id/messages"',
+    '"/v1/staff/requests/:id/status"',
+    '"/v1/staff/requests/:id/estimate"',
+    '"/ready"'
+  ]) assert.ok(server.includes(route), `Missing route ${route}`);
+});
+
+test("sessions store token hashes, not bearer tokens", () => {
+  assert.match(server, /sha256\(token\)/);
+  assert.match(schema, /token_hash CHAR\(64\) NOT NULL UNIQUE/);
+});
+
+test("OTP codes are hashed and expire", () => {
+  assert.match(server, /argon2\.hash\(code\)/);
+  assert.match(schema, /code_hash TEXT NOT NULL/);
+  assert.match(schema, /expires_at TIMESTAMPTZ NOT NULL/);
+});
+
+test("photos are private metadata with bounded size and safe content types", () => {
+  assert.match(server, /new PutObjectCommand/);
+  assert.match(server, /new GetObjectCommand/);
+  assert.match(server, /object\.Metadata\?\.requestid/);
+  assert.match(schema, /size_bytes BETWEEN 1 AND 8388608/);
+  assert.match(schema, /'image\/jpeg', 'image\/png', 'image\/webp'/);
+});
+
+test("email notifications require verified email in application logic", () => {
+  assert.match(server, /email_verified_at/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS email_notifications/);
+});
