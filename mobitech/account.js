@@ -132,7 +132,7 @@
         '<div class="detail-item"><span class="detail-label">Статус</span><div id="requestStatusDisplay" class="detail-value">'+esc(labels[r.status]||r.status)+'</div></div>'+
         '<div class="detail-item"><span class="detail-label">Дата создания</span><div class="detail-value">'+esc(fmtDate(r.created_at))+'</div></div>'+
         '<div class="detail-item"><span class="detail-label">Желаемая дата визита</span><div class="detail-value">'+esc(r.scheduled_at?fmtDate(r.scheduled_at):"Не указана")+'</div></div>'+
-        '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Описание неисправности</span><div class="detail-value">'+esc(r.issue_description)+'</div></div>'+;
+        '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Описание неисправности</span><div class="detail-value">'+esc(r.issue_description)+'</div></div>';
       $("staffControls").classList.toggle("hidden",!state.isStaff);
       if(state.isStaff) {
         $("staffStatus").value=r.status||"new";
