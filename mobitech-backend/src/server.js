@@ -6,7 +6,7 @@ import pg from "pg";
 import argon2 from "argon2";
 import crypto from "node:crypto";
 import nodemailer from "nodemailer";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const { Pool } = pg;
@@ -206,17 +206,26 @@ app.post("/v1/auth/otp/verify", {
   const code = clean(request.body.code);
   const fullName = clean(request.body.fullName);
   if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Некорректный номер");
-  const valid = await verifyOtp("phone_sign_in", phone, code);
-  if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
   let result = await db.query("SELECT * FROM accounts WHERE phone_e164=$1 AND disabled_at IS NULL", [phone]);
   let account = result.rows[0];
+  if (!account && fullName.length < 2) {
+    return fail(reply, 400, "NAME_REQUIRED", "Для первой регистрации укажите имя");
+  }
+  const valid = await verifyOtp("phone_sign_in", phone, code);
+  if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
   if (!account) {
-    if (fullName.length < 2) return fail(reply, 400, "NAME_REQUIRED", "Для первой регистрации укажите имя");
-    result = await db.query(
-      "INSERT INTO accounts (phone_e164, full_name) VALUES ($1,$2) RETURNING *",
-      [phone, fullName]
-    );
-    account = result.rows[0];
+    try {
+      result = await db.query(
+        "INSERT INTO accounts (phone_e164, full_name) VALUES ($1,$2) RETURNING *",
+        [phone, fullName]
+      );
+      account = result.rows[0];
+    } catch (error) {
+      if (error.code !== "23505") throw error;
+      result = await db.query("SELECT * FROM accounts WHERE phone_e164=$1 AND disabled_at IS NULL", [phone]);
+      account = result.rows[0];
+      if (!account) throw error;
+    }
   }
   const token = crypto.randomBytes(32).toString("base64url");
   await db.query(
@@ -332,13 +341,58 @@ app.post("/v1/requests/:id/photos/upload-url", {
   if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
   const photoId = crypto.randomUUID();
   const key = `requests/${item.id}/${photoId}`;
-  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: contentType, Metadata: { requestid: item.id } });
+  const command = new PutObjectCommand({
+    Bucket: process.env.S3_BUCKET, Key: key, ContentType: contentType,
+    ContentLength: sizeBytes, Metadata: { requestid: item.id, photoid: photoId }
+  });
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-  await db.query(
-    "INSERT INTO request_photos (id,request_id,uploaded_by_account_id,storage_key,content_type,size_bytes) VALUES ($1,$2,$3,$4,$5,$6)",
-    [photoId, item.id, request.account.id, key, contentType, sizeBytes]
-  );
-  return { ok: true, photoId, uploadUrl, method: "PUT", expiresInSeconds: 300 };
+  return { ok: true, photoId, uploadUrl, method: "PUT", requiredHeaders: { "Content-Type": contentType }, expiresInSeconds: 300 };
+});
+
+app.post("/v1/requests/:id/photos/complete", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["photoId", "contentType", "sizeBytes"], properties: {
+    photoId: { type: "string", format: "uuid" },
+    contentType: { type: "string" },
+    sizeBytes: { type: "integer", minimum: 1, maximum: maxPhotoBytes }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Хранилище пока не настроено");
+  const item = await ownedRequest(request.params.id, request.account);
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const { photoId, contentType, sizeBytes } = request.body;
+  if (!allowedPhotoTypes.has(contentType) || sizeBytes > maxPhotoBytes) return fail(reply, 400, "PHOTO_INVALID", "Недопустимый формат или размер фото");
+  const key = `requests/${item.id}/${photoId}`;
+  let object;
+  try {
+    object = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+  } catch {
+    return fail(reply, 400, "UPLOAD_MISSING", "Фотография ещё не загружена");
+  }
+  if (object.ContentLength !== sizeBytes || object.ContentType !== contentType) {
+    return fail(reply, 400, "UPLOAD_MISMATCH", "Размер или формат загруженного файла не совпадает");
+  }
+  const count = await db.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
+  if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
+  try {
+    await db.query(
+      "INSERT INTO request_photos (id,request_id,uploaded_by_account_id,storage_key,content_type,size_bytes) VALUES ($1,$2,$3,$4,$5,$6)",
+      [photoId, item.id, request.account.id, key, contentType, sizeBytes]
+    );
+  } catch (error) {
+    if (error.code !== "23505") throw error;
+  }
+  return { ok: true, photoId };
+});
+
+app.get("/v1/requests/:id/photos/:photoId/view-url", { preHandler: auth }, async (request, reply) => {
+  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Хранилище пока не настроено");
+  const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const photo = await db.query("SELECT storage_key FROM request_photos WHERE id=$1 AND request_id=$2", [request.params.photoId, item.id]);
+  if (!photo.rowCount) return fail(reply, 404, "PHOTO_NOT_FOUND", "Фотография не найдена");
+  const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: photo.rows[0].storage_key }), { expiresIn: 120 });
+  return { ok: true, url, expiresInSeconds: 120 };
 });
 
 app.get("/v1/requests/:id/messages", { preHandler: auth }, async (request, reply) => {
