@@ -607,7 +607,7 @@ app.get("/v1/requests/:id/messages", { preHandler: auth }, async (request, reply
     `SELECT m.id,m.body,m.created_at,m.read_at,a.role AS sender_role,a.full_name AS sender_name
      FROM conversations c JOIN messages m ON m.conversation_id=c.id
      JOIN accounts a ON a.id=m.sender_account_id
-     WHERE c.request_id=$1 ORDER BY m.created_at ASC LIMIT 500`,
+     WHERE c.request_id=$1 ORDER BY m.created_at DESC, m.id DESC LIMIT 500`,
     [item.id]
   );
   return { ok: true, messages: result.rows.reverse() };
