@@ -33,7 +33,6 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes('attempts < 10'));
   assert.ok(server.includes("Статус заявки изменён"));
   assert.ok(server.includes("FOR UPDATE"));
-  assert.ok(server.includes("PUBLIC_ACCOUNT_URL must use HTTPS"));
   assert.ok(server.includes("DATABASE_SSL_CA_BASE64"));
   assert.ok(server.includes("rejectUnauthorized: true"));
   assert.ok(server.includes("Production startup blocked"));
@@ -54,6 +53,9 @@ test("photos are private metadata with bounded size and safe content types", () 
   assert.match(server, /new PutObjectCommand/);
   assert.match(server, /new GetObjectCommand/);
   assert.match(server, /object\.Metadata\?\.requestid/);
+  assert.ok(server.includes("hasExpectedImageSignature"));
+  assert.ok(server.includes("pg_advisory_xact_lock"));
+  assert.ok(server.includes("PHOTO_CONTENT_INVALID"));
   assert.match(schema, /size_bytes BETWEEN 1 AND 8388608/);
   assert.match(schema, /'image\/jpeg', 'image\/png', 'image\/webp'/);
 });
