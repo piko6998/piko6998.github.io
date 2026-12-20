@@ -6,8 +6,6 @@ import pg from "pg";
 import argon2 from "argon2";
 import crypto from "node:crypto";
 import nodemailer from "nodemailer";
-import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const { Pool } = pg;
 const required = ["DATABASE_URL", "SESSION_SECRET", "PUBLIC_SITE_URL", "PUBLIC_ACCOUNT_URL"];
@@ -27,8 +25,7 @@ if (process.env.NODE_ENV === "production" && new URL(process.env.PUBLIC_ACCOUNT_
 if (process.env.NODE_ENV === "production") {
   const valuesThatMustBeReplaced = [
     "DATABASE_URL", "SESSION_SECRET", "PRIVACY_POLICY_VERSION", "SMSC_API_KEY",
-    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
-    "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
+    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"
   ];
   const placeholders = valuesThatMustBeReplaced.filter(key => {
     const value = String(process.env[key] || "");
@@ -68,9 +65,6 @@ if (process.env.NODE_ENV === "production") {
   }
   const origins = (process.env.CORS_ORIGINS || "").split(",").map(value => value.trim());
   if (!origins.includes("https://piko6998.github.io")) missing.push("CORS_ORIGINS=https://piko6998.github.io");
-  if (process.env.S3_ENDPOINT && new URL(process.env.S3_ENDPOINT).protocol !== "https:") {
-    throw new Error("Production startup blocked: S3_ENDPOINT must use HTTPS.");
-  }
   if (missing.length) {
     throw new Error("Production startup blocked: configure " + missing.join(", ") + " in the secret environment.");
   }
@@ -89,35 +83,6 @@ const db = new Pool({
 const allowedOrigins = (process.env.CORS_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
 const requestedSessionDays = Number(process.env.SESSION_TTL_DAYS || 14);
 const sessionDays = Number.isFinite(requestedSessionDays) ? Math.min(30, Math.max(1, requestedSessionDays)) : 14;
-const configuredPhotoCount = Number.parseInt(process.env.MAX_PHOTOS_PER_REQUEST || "5", 10);
-const configuredPhotoBytes = Number.parseInt(process.env.MAX_PHOTO_SIZE_BYTES || String(8 * 1024 * 1024), 10);
-const maxPhotos = Number.isFinite(configuredPhotoCount) ? Math.min(5, Math.max(1, configuredPhotoCount)) : 5;
-const maxPhotoBytes = Number.isFinite(configuredPhotoBytes) ? Math.min(8 * 1024 * 1024, Math.max(1, configuredPhotoBytes)) : 8 * 1024 * 1024;
-const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function hasExpectedImageSignature(buffer, contentType) {
-  if (contentType === "image/jpeg") {
-    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  }
-  if (contentType === "image/png") {
-    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
-  }
-  if (contentType === "image/webp") {
-    return buffer.length >= 12 &&
-      buffer.toString("ascii", 0, 4) === "RIFF" &&
-      buffer.toString("ascii", 8, 12) === "WEBP";
-  }
-  return false;
-}
-const s3 = process.env.S3_BUCKET ? new S3Client({
-  region: process.env.S3_REGION || "ru-central1",
-  endpoint: process.env.S3_ENDPOINT || undefined,
-  forcePathStyle: Boolean(process.env.S3_ENDPOINT),
-  credentials: process.env.S3_ACCESS_KEY_ID ? {
-    accessKeyId: process.env.S3_ACCESS_KEY_ID,
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
-  } : undefined
-}) : null;
 
 await app.register(helmet);
 await app.register(cors, {
@@ -555,130 +520,10 @@ app.get("/v1/requests/:id", { preHandler: auth }, async (request, reply) => {
   const isStaff = ["technician", "admin"].includes(request.account.role);
   const item = await ownedRequest(request.params.id, request.account, isStaff);
   if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const photos = await db.query("SELECT id,content_type,size_bytes,created_at FROM request_photos WHERE request_id=$1 ORDER BY created_at", [item.id]);
   const customer = isStaff
     ? (await db.query("SELECT full_name,phone_e164,email,email_verified_at FROM accounts WHERE id=$1", [item.customer_id])).rows[0]
     : null;
-  return { ok: true, request: publicRequest(item), photos: photos.rows, ...(customer ? { customer } : {}) };
-});
-
-app.post("/v1/requests/:id/photos/upload-url", {
-  preHandler: auth,
-  schema: { body: { type: "object", required: ["contentType", "sizeBytes"], properties: {
-    contentType: { type: "string" },
-    sizeBytes: { type: "integer", minimum: 1, maximum: maxPhotoBytes }
-  }, additionalProperties: false } }
-}, async (request, reply) => {
-  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Загрузка фотографий пока не настроена");
-  const item = await ownedRequest(request.params.id, request.account);
-  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const { contentType, sizeBytes } = request.body;
-  if (!allowedPhotoTypes.has(contentType) || sizeBytes > maxPhotoBytes) return fail(reply, 400, "PHOTO_INVALID", "Поддерживаются JPEG, PNG и WebP до 8 МБ");
-  const count = await db.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
-  if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
-  const photoId = crypto.randomUUID();
-  const key = `requests/${item.id}/${photoId}`;
-  const command = new PutObjectCommand({
-    Bucket: process.env.S3_BUCKET, Key: key, ContentType: contentType,
-    ContentLength: sizeBytes, Metadata: { requestid: item.id, photoid: photoId }
-  });
-  const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-  return { ok: true, photoId, uploadUrl, method: "PUT", requiredHeaders: {
-    "Content-Type": contentType,
-    "x-amz-meta-requestid": item.id,
-    "x-amz-meta-photoid": photoId
-  }, expiresInSeconds: 300 };
-});
-
-app.post("/v1/requests/:id/photos/complete", {
-  preHandler: auth,
-  schema: { body: { type: "object", required: ["photoId", "contentType", "sizeBytes"], properties: {
-    photoId: { type: "string", format: "uuid" },
-    contentType: { type: "string" },
-    sizeBytes: { type: "integer", minimum: 1, maximum: maxPhotoBytes }
-  }, additionalProperties: false } }
-}, async (request, reply) => {
-  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Хранилище пока не настроено");
-  const item = await ownedRequest(request.params.id, request.account);
-  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const { photoId, contentType, sizeBytes } = request.body;
-  if (!allowedPhotoTypes.has(contentType) || sizeBytes > maxPhotoBytes) return fail(reply, 400, "PHOTO_INVALID", "Недопустимый формат или размер фото");
-  const key = `requests/${item.id}/${photoId}`;
-  let object;
-  try {
-    object = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
-  } catch {
-    return fail(reply, 400, "UPLOAD_MISSING", "Фотография ещё не загружена");
-  }
-  if (
-    object.ContentLength !== sizeBytes ||
-    object.ContentType !== contentType ||
-    object.Metadata?.requestid !== item.id ||
-    object.Metadata?.photoid !== photoId
-  ) {
-    return fail(reply, 400, "UPLOAD_MISMATCH", "Файл не совпадает с параметрами выданной ссылки");
-  }
-
-  // Verify the file's actual signature; do not trust a browser-supplied MIME type.
-  const storedObject = await s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
-  const imageBytes = Buffer.from(await storedObject.Body.transformToByteArray());
-  if (!hasExpectedImageSignature(imageBytes, contentType)) {
-    return fail(reply, 400, "PHOTO_CONTENT_INVALID", "Содержимое файла не соответствует выбранному формату изображения");
-  }
-
-  // Serialize photo completion per repair request so concurrent uploads cannot exceed the limit.
-  const client = await db.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('request-photo'), hashtext($1))", [item.id]);
-
-    const existing = await client.query(
-      "SELECT id,storage_key,content_type,size_bytes FROM request_photos WHERE id=$1 AND request_id=$2",
-      [photoId, item.id]
-    );
-    if (existing.rowCount) {
-      const row = existing.rows[0];
-      if (row.storage_key !== key || row.content_type !== contentType || Number(row.size_bytes) !== sizeBytes) {
-        await client.query("ROLLBACK");
-        return fail(reply, 409, "PHOTO_CONFLICT", "Эта фотография уже зарегистрирована с другими параметрами");
-      }
-      await client.query("COMMIT");
-      return { ok: true, photoId };
-    }
-
-    const count = await client.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
-    if (count.rows[0].count >= maxPhotos) {
-      await client.query("ROLLBACK");
-      return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более пяти фотографий");
-    }
-    await client.query(
-      "INSERT INTO request_photos (id,request_id,uploaded_by_account_id,storage_key,content_type,size_bytes) VALUES ($1,$2,$3,$4,$5,$6)",
-      [photoId, item.id, request.account.id, key, contentType, sizeBytes]
-    );
-    await client.query("COMMIT");
-    return { ok: true, photoId };
-  } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
-    throw error;
-  } finally {
-    client.release();
-  }
-});
-
-app.get("/v1/requests/:id/photos/:photoId/view-url", { preHandler: auth }, async (request, reply) => {
-  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Хранилище пока не настроено");
-  const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
-  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const photo = await db.query("SELECT storage_key,content_type FROM request_photos WHERE id=$1 AND request_id=$2", [request.params.photoId, item.id]);
-  if (!photo.rowCount) return fail(reply, 404, "PHOTO_NOT_FOUND", "Фотография не найдена");
-  const url = await getSignedUrl(s3, new GetObjectCommand({
-    Bucket: process.env.S3_BUCKET,
-    Key: photo.rows[0].storage_key,
-    ResponseContentType: photo.rows[0].content_type,
-    ResponseContentDisposition: "inline",
-    ResponseCacheControl: "private, no-store, max-age=0"
-  }), { expiresIn: 120 });
-  return { ok: true, url, expiresInSeconds: 120 };
+  return { ok: true, request: publicRequest(item), ...(customer ? { customer } : {}) };
 });
 
 app.get("/v1/requests/:id/messages", { preHandler: auth }, async (request, reply) => {
