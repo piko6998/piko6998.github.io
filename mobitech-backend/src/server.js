@@ -23,6 +23,30 @@ if (process.env.NODE_ENV === "production" && new URL(process.env.PUBLIC_ACCOUNT_
   throw new Error("Production startup blocked: PUBLIC_ACCOUNT_URL must use HTTPS.");
 }
 
+if (process.env.NODE_ENV === "production") {
+  const provider = String(process.env.SMS_PROVIDER || "smsc").toLowerCase();
+  const missing = [
+    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
+    "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
+  ].filter(key => !process.env[key]);
+  if (provider === "smsc" && !process.env.SMSC_API_KEY && !(process.env.SMSC_LOGIN && process.env.SMSC_PASSWORD)) {
+    missing.push("SMSC_API_KEY (or SMSC_LOGIN + SMSC_PASSWORD)");
+  }
+  if (provider === "generic" && (!process.env.SMS_PROVIDER_URL || !process.env.SMS_API_KEY)) {
+    missing.push("SMS_PROVIDER_URL + SMS_API_KEY");
+  }
+  if (!["smsc", "generic"].includes(provider)) missing.push("supported SMS_PROVIDER (smsc or generic)");
+  if (process.env.DATABASE_SSL !== "true") missing.push("DATABASE_SSL=true");
+  const origins = (process.env.CORS_ORIGINS || "").split(",").map(value => value.trim());
+  if (!origins.includes("https://piko6998.github.io")) missing.push("CORS_ORIGINS=https://piko6998.github.io");
+  if (process.env.S3_ENDPOINT && new URL(process.env.S3_ENDPOINT).protocol !== "https:") {
+    throw new Error("Production startup blocked: S3_ENDPOINT must use HTTPS.");
+  }
+  if (missing.length) {
+    throw new Error("Production startup blocked: configure " + missing.join(", ") + " in the secret environment.");
+  }
+}
+
 const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
 const databaseSslCa = process.env.DATABASE_SSL_CA_BASE64
   ? Buffer.from(process.env.DATABASE_SSL_CA_BASE64, "base64").toString("utf8")
