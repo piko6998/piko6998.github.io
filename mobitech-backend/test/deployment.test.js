@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const compose = await readFile(new URL("../docker-compose.production.yml", import.meta.url), "utf8");
 const caddy = await readFile(new URL("../Caddyfile", import.meta.url), "utf8");
 const env = await readFile(new URL("../.env.production.example", import.meta.url), "utf8");
+const apiEnv = await readFile(new URL("../.env.api.production.example", import.meta.url), "utf8");
 const dockerignore = await readFile(new URL("../.dockerignore", import.meta.url), "utf8");
 const backup = await readFile(new URL("../scripts/backup-db.sh", import.meta.url), "utf8");
 const bootstrap = await readFile(new URL("../scripts/install-docker-ubuntu.sh", import.meta.url), "utf8");
@@ -19,6 +20,10 @@ test("production database is not published to the public host", () => {
   assert.ok(compose.includes('DATABASE_SSL: "false"'));
   assert.ok(compose.includes(".env.api.production"));
   assert.ok(!compose.includes("- .env.production"));
+  assert.ok(compose.includes("- .env.api.production"));
+  const caddyBlock = compose.split(/^  caddy:/m)[1];
+  assert.ok(caddyBlock.includes("API_DOMAIN:"));
+  assert.ok(!caddyBlock.includes("env_file:"));
 });
 
 test("only Caddy publishes web ports and forwards to API privately", () => {
@@ -31,6 +36,10 @@ test("only Caddy publishes web ports and forwards to API privately", () => {
 
 test("production environment has no committed real credentials", () => {
   assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
+  assert.ok(apiEnv.includes("SMSC_API_KEY"));
+  assert.ok(apiEnv.includes("SMTP_PASSWORD"));
+  assert.ok(apiEnv.includes("S3_SECRET_ACCESS_KEY"));
+  assert.ok(!apiEnv.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
   assert.ok(env.includes("API_DOMAIN"));
   assert.ok(bootstrap.includes("docker-compose-plugin"));
   assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
