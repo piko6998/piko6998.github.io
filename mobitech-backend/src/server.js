@@ -109,7 +109,7 @@ async function sendSms(phone, code) {
     });
     if (!response.ok) throw new Error("SMSC HTTP request failed");
     const result = await response.json().catch(() => null);
-    if (!result || result.error_code || !result.id || Number(result.cnt) < 1) {
+    if (!result || result.error_code || !result.id || !Number.isFinite(Number(result.cnt)) || Number(result.cnt) < 1) {
       // Do not log provider response bodies: they may contain account or delivery details.
       throw new Error(`SMSC rejected the SMS request (code ${Number(result?.error_code) || "unknown"})`);
     }
