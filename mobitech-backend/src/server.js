@@ -96,6 +96,58 @@ async function sendEmail(to, subject, text) {
   await transport.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
 }
 
+let notificationWorkerRunning = false;
+async function processEmailNotifications() {
+  if (notificationWorkerRunning || !mailer()) return;
+  notificationWorkerRunning = true;
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const claimed = await client.query(
+      `SELECT en.id, m.body, a.email
+       FROM email_notifications en
+       JOIN messages m ON m.id=en.message_id
+       JOIN accounts a ON a.id=en.recipient_account_id
+       WHERE (
+         en.status IN ('pending','failed')
+         OR (en.status='processing' AND (en.locked_at IS NULL OR en.locked_at < now()-interval '10 minutes'))
+       )
+       AND en.attempts < 10
+       AND a.email IS NOT NULL AND a.email_verified_at IS NOT NULL
+       ORDER BY en.created_at ASC
+       LIMIT 10
+       FOR UPDATE OF en SKIP LOCKED`
+    );
+    for (const row of claimed.rows) {
+      await client.query(
+        "UPDATE email_notifications SET status='processing',locked_at=now(),attempts=attempts+1 WHERE id=$1",
+        [row.id]
+      );
+    }
+    await client.query("COMMIT");
+    for (const row of claimed.rows) {
+      const isEstimate = row.body.startsWith("Предварительная оценка ремонта:");
+      const subject = isEstimate ? "Мастер подготовил оценку — МобиTech" : "Мастер ответил — МобиTech";
+      const message = isEstimate
+        ? "По вашей заявке подготовлена предварительная оценка. Откройте личный кабинет: " + process.env.PUBLIC_SITE_URL + "\n\nИтоговая стоимость может измениться после диагностики."
+        : "По вашей заявке появилось новое сообщение от мастера. Откройте личный кабинет: " + process.env.PUBLIC_SITE_URL;
+      try {
+        await sendEmail(row.email, subject, message);
+        await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),locked_at=NULL WHERE id=$1", [row.id]);
+      } catch (error) {
+        app.log.error({ err: error, notificationId: row.id }, "Queued email notification failed");
+        await db.query("UPDATE email_notifications SET status='failed',locked_at=NULL WHERE id=$1", [row.id]);
+      }
+    }
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    app.log.error({ err: error }, "Email notification worker failed");
+  } finally {
+    client.release();
+    notificationWorkerRunning = false;
+  }
+}
+
 async function createOtp(purpose, destination) {
   const code = randomCode();
   const hash = await argon2.hash(code);
@@ -461,14 +513,7 @@ app.post("/v1/requests/:id/messages", {
         "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
         [message.id, customer.rows[0].id]
       );
-      try {
-        await sendEmail(customer.rows[0].email, "Мастер ответил — МобиTech",
-          `По вашей заявке появилось новое сообщение. Откройте личный кабинет: ${process.env.PUBLIC_SITE_URL}\n\nЕсли вы не ожидали это письмо, просто проигнорируйте его.`);
-        await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),attempts=attempts+1 WHERE message_id=$1", [message.id]);
-      } catch (error) {
-        request.log.error({ err: error, messageId: message.id }, "Message notification email failed");
-        await db.query("UPDATE email_notifications SET status='failed',attempts=attempts+1 WHERE message_id=$1", [message.id]);
-      }
+      // Queued for background delivery with automatic retries.
     }
   }
   return reply.code(201).send({ ok: true, message });
@@ -540,14 +585,7 @@ app.patch("/v1/staff/requests/:id/estimate", {
       "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
       [messageResult.rows[0].id, customer.rows[0].id]
     );
-    try {
-      await sendEmail(customer.rows[0].email, "Мастер подготовил оценку — МобиTech",
-        `По вашей заявке подготовлена предварительная оценка: ${minRub}–${maxRub} ₽. Откройте личный кабинет: ${process.env.PUBLIC_SITE_URL}\n\nИтоговая стоимость может измениться после диагностики.`);
-      await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),attempts=attempts+1 WHERE message_id=$1", [messageResult.rows[0].id]);
-    } catch (error) {
-      request.log.error({ err: error, requestId: repair.id }, "Estimate notification email failed");
-      await db.query("UPDATE email_notifications SET status='failed',attempts=attempts+1 WHERE message_id=$1", [messageResult.rows[0].id]);
-    }
+    // Queued for background delivery with automatic retries.
   }
   return { ok: true, request: repair };
 });
@@ -560,3 +598,7 @@ app.setErrorHandler((error, request, reply) => {
 
 const port = Number(process.env.PORT || 8080);
 await app.listen({ port, host: "0.0.0.0" });
+
+const emailWorkerTimer = setInterval(() => { void processEmailNotifications(); }, 30_000);
+emailWorkerTimer.unref();
+void processEmailNotifications();
