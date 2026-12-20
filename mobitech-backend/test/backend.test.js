@@ -27,6 +27,8 @@ test("sessions store token hashes, not bearer tokens", () => {
 test("OTP codes are hashed and expire", () => {
   assert.match(server, /argon2\.hash\(code\)/);
   assert.match(schema, /code_hash TEXT NOT NULL/);
+  assert.match(server, /privacyAccepted/);
+  assert.match(schema, /personal_data_consent_at TIMESTAMPTZ/);
   assert.match(schema, /expires_at TIMESTAMPTZ NOT NULL/);
 });
 
