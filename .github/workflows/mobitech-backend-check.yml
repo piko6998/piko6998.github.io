@@ -1,0 +1,25 @@
+name: MobiTech backend checks
+
+on:
+  push:
+    paths:
+      - "mobitech-backend/**"
+      - ".github/workflows/mobitech-backend-check.yml"
+  pull_request:
+    paths:
+      - "mobitech-backend/**"
+      - ".github/workflows/mobitech-backend-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobitech-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - run: npm run check
