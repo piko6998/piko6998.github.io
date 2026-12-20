@@ -47,8 +47,9 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    env_file:
-      - .env.production
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in .env.production}
+      TLS_CONTACT_EMAIL: ${TLS_CONTACT_EMAIL:?Set TLS_CONTACT_EMAIL in .env.production}
     ports:
       - "80:80"
       - "443:443"
