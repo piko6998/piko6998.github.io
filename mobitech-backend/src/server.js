@@ -726,7 +726,7 @@ app.patch("/v1/staff/requests/:id/status", {
     };
     if (current.rows[0].status === request.body.status) {
       await client.query("COMMIT");
-      return { ok: true, request: current.rows[0], unchanged: true };
+      return { ok: true, request: publicRequest(current.rows[0]), unchanged: true };
     }
     const updated = await client.query(
       "UPDATE repair_requests SET status=$1 WHERE id=$2 RETURNING *",
@@ -795,7 +795,7 @@ app.patch("/v1/staff/requests/:id/estimate", {
       );
     }
     await client.query("COMMIT");
-    return { ok: true, request: repair };
+    return { ok: true, request: publicRequest(repair) };
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch {}
     throw error;
