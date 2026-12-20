@@ -38,6 +38,7 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes('process.env.NODE_ENV === "production"'));
   assert.match(schema, /personal_data_consent_at TIMESTAMPTZ/);
   assert.match(schema, /expires_at TIMESTAMPTZ NOT NULL/);
+  assert.match(schema, /destination VARCHAR\(320\) NOT NULL/);
 });
 
 test("photos are private metadata with bounded size and safe content types", () => {
