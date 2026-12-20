@@ -648,29 +648,41 @@ app.patch("/v1/staff/requests/:id/estimate", {
 }, async (request, reply) => {
   const { minRub, maxRub, note = "", status = "estimated" } = request.body;
   if (maxRub < minRub) return fail(reply, 400, "ESTIMATE_INVALID", "Верхняя граница не может быть меньше нижней");
-  const result = await db.query(
-    `UPDATE repair_requests SET estimate_min_rub=$1,estimate_max_rub=$2,estimate_note=$3,
-      estimated_at=now(),status=$4 WHERE id=$5 RETURNING *`,
-    [minRub,maxRub,clean(note),status,request.params.id]
-  );
-  if (!result.rowCount) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  const repair = result.rows[0];
-  const estimateText = `Предварительная оценка ремонта: ${minRub}–${maxRub} ₽.${clean(note) ? ` Комментарий мастера: ${clean(note)}` : ""} Итоговая стоимость может измениться после диагностики.`;
-  const messageResult = await db.query(
-    `INSERT INTO messages (conversation_id,sender_account_id,body)
-     SELECT id,$2,$3 FROM conversations WHERE request_id=$1
-     RETURNING id`,
-    [repair.id, request.account.id, estimateText]
-  );
-  const customer = await db.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [repair.customer_id]);
-  if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at && messageResult.rowCount) {
-    await db.query(
-      "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
-      [messageResult.rows[0].id, customer.rows[0].id]
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const updated = await client.query(
+      `UPDATE repair_requests SET estimate_min_rub=$1,estimate_max_rub=$2,estimate_note=$3,
+        estimated_at=now(),status=$4 WHERE id=$5 RETURNING *`,
+      [minRub,maxRub,clean(note),status,request.params.id]
     );
-    // Queued for background delivery with automatic retries.
+    if (!updated.rowCount) {
+      await client.query("ROLLBACK");
+      return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+    }
+    const repair = updated.rows[0];
+    const estimateText = `Предварительная оценка ремонта: ${minRub}–${maxRub} ₽.${clean(note) ? ` Комментарий мастера: ${clean(note)}` : ""} Итоговая стоимость может измениться после диагностики.`;
+    const message = await client.query(
+      `INSERT INTO messages (conversation_id,sender_account_id,body)
+       SELECT id,$2,$3 FROM conversations WHERE request_id=$1
+       RETURNING id`,
+      [repair.id, request.account.id, estimateText]
+    );
+    const customer = await client.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [repair.customer_id]);
+    if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at && message.rowCount) {
+      await client.query(
+        "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+        [message.rows[0].id, customer.rows[0].id]
+      );
+    }
+    await client.query("COMMIT");
+    return { ok: true, request: repair };
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
   }
-  return { ok: true, request: repair };
 });
 
 app.setErrorHandler((error, request, reply) => {
