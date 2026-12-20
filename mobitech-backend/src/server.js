@@ -332,7 +332,7 @@ app.get("/v1/requests", { preHandler: auth }, async request => {
 });
 
 app.get("/v1/requests/:id", { preHandler: auth }, async (request, reply) => {
-  const item = await ownedRequest(request.params.id, request.account);
+  const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
   if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
   const photos = await db.query("SELECT id,content_type,size_bytes,created_at FROM request_photos WHERE request_id=$1 ORDER BY created_at", [item.id]);
   return { ok: true, request: item, photos: photos.rows };
@@ -359,7 +359,11 @@ app.post("/v1/requests/:id/photos/upload-url", {
     ContentLength: sizeBytes, Metadata: { requestid: item.id, photoid: photoId }
   });
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-  return { ok: true, photoId, uploadUrl, method: "PUT", requiredHeaders: { "Content-Type": contentType }, expiresInSeconds: 300 };
+  return { ok: true, photoId, uploadUrl, method: "PUT", requiredHeaders: {
+    "Content-Type": contentType,
+    "x-amz-meta-requestid": item.id,
+    "x-amz-meta-photoid": photoId
+  }, expiresInSeconds: 300 };
 });
 
 app.post("/v1/requests/:id/photos/complete", {
