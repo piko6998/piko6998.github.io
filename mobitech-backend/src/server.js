@@ -41,6 +41,21 @@ const configuredPhotoBytes = Number.parseInt(process.env.MAX_PHOTO_SIZE_BYTES ||
 const maxPhotos = Number.isFinite(configuredPhotoCount) ? Math.min(5, Math.max(1, configuredPhotoCount)) : 5;
 const maxPhotoBytes = Number.isFinite(configuredPhotoBytes) ? Math.min(8 * 1024 * 1024, Math.max(1, configuredPhotoBytes)) : 8 * 1024 * 1024;
 const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function hasExpectedImageSignature(buffer, contentType) {
+  if (contentType === "image/jpeg") {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (contentType === "image/png") {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  }
+  if (contentType === "image/webp") {
+    return buffer.length >= 12 &&
+      buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WEBP";
+  }
+  return false;
+}
 const s3 = process.env.S3_BUCKET ? new S3Client({
   region: process.env.S3_REGION || "ru-central1",
   endpoint: process.env.S3_ENDPOINT || undefined,
@@ -522,17 +537,51 @@ app.post("/v1/requests/:id/photos/complete", {
   ) {
     return fail(reply, 400, "UPLOAD_MISMATCH", "Файл не совпадает с параметрами выданной ссылки");
   }
-  const count = await db.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
-  if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
+
+  // Verify the file's actual signature; do not trust a browser-supplied MIME type.
+  const storedObject = await s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+  const imageBytes = Buffer.from(await storedObject.Body.transformToByteArray());
+  if (!hasExpectedImageSignature(imageBytes, contentType)) {
+    return fail(reply, 400, "PHOTO_CONTENT_INVALID", "Содержимое файла не соответствует выбранному формату изображения");
+  }
+
+  // Serialize photo completion per repair request so concurrent uploads cannot exceed the limit.
+  const client = await db.connect();
   try {
-    await db.query(
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('request-photo'), hashtext($1))", [item.id]);
+
+    const existing = await client.query(
+      "SELECT id,storage_key,content_type,size_bytes FROM request_photos WHERE id=$1 AND request_id=$2",
+      [photoId, item.id]
+    );
+    if (existing.rowCount) {
+      const row = existing.rows[0];
+      if (row.storage_key !== key || row.content_type !== contentType || Number(row.size_bytes) !== sizeBytes) {
+        await client.query("ROLLBACK");
+        return fail(reply, 409, "PHOTO_CONFLICT", "Эта фотография уже зарегистрирована с другими параметрами");
+      }
+      await client.query("COMMIT");
+      return { ok: true, photoId };
+    }
+
+    const count = await client.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
+    if (count.rows[0].count >= maxPhotos) {
+      await client.query("ROLLBACK");
+      return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более пяти фотографий");
+    }
+    await client.query(
       "INSERT INTO request_photos (id,request_id,uploaded_by_account_id,storage_key,content_type,size_bytes) VALUES ($1,$2,$3,$4,$5,$6)",
       [photoId, item.id, request.account.id, key, contentType, sizeBytes]
     );
+    await client.query("COMMIT");
+    return { ok: true, photoId };
   } catch (error) {
-    if (error.code !== "23505") throw error;
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
   }
-  return { ok: true, photoId };
 });
 
 app.get("/v1/requests/:id/photos/:photoId/view-url", { preHandler: auth }, async (request, reply) => {
