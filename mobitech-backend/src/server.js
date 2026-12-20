@@ -482,7 +482,30 @@ app.patch("/v1/staff/requests/:id/estimate", {
     [minRub,maxRub,clean(note),status,request.params.id]
   );
   if (!result.rowCount) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
-  return { ok: true, request: result.rows[0] };
+  const repair = result.rows[0];
+  const estimateText = `Предварительная оценка ремонта: ${minRub}–${maxRub} ₽.${clean(note) ? ` Комментарий мастера: ${clean(note)}` : ""} Итоговая стоимость может измениться после диагностики.`;
+  const messageResult = await db.query(
+    `INSERT INTO messages (conversation_id,sender_account_id,body)
+     SELECT id,$2,$3 FROM conversations WHERE request_id=$1
+     RETURNING id`,
+    [repair.id, request.account.id, estimateText]
+  );
+  const customer = await db.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [repair.customer_id]);
+  if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at && messageResult.rowCount) {
+    await db.query(
+      "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+      [messageResult.rows[0].id, customer.rows[0].id]
+    );
+    try {
+      await sendEmail(customer.rows[0].email, "Мастер подготовил оценку — МобиTech",
+        `По вашей заявке подготовлена предварительная оценка: ${minRub}–${maxRub} ₽. Откройте личный кабинет: ${process.env.PUBLIC_SITE_URL}\n\nИтоговая стоимость может измениться после диагностики.`);
+      await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),attempts=attempts+1 WHERE message_id=$1", [messageResult.rows[0].id]);
+    } catch (error) {
+      request.log.error({ err: error, requestId: repair.id }, "Estimate notification email failed");
+      await db.query("UPDATE email_notifications SET status='failed',attempts=attempts+1 WHERE message_id=$1", [messageResult.rows[0].id]);
+    }
+  }
+  return { ok: true, request: repair };
 });
 
 app.setErrorHandler((error, request, reply) => {
