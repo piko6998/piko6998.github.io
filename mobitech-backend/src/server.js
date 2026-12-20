@@ -100,8 +100,9 @@ let notificationWorkerRunning = false;
 async function processEmailNotifications() {
   if (notificationWorkerRunning || !mailer()) return;
   notificationWorkerRunning = true;
-  const client = await db.connect();
+  let client;
   try {
+    client = await db.connect();
     await client.query("BEGIN");
     const claimed = await client.query(
       `SELECT en.id, m.body, a.email
@@ -143,7 +144,7 @@ async function processEmailNotifications() {
     try { await client.query("ROLLBACK"); } catch {}
     app.log.error({ err: error }, "Email notification worker failed");
   } finally {
-    client.release();
+    if (client) client.release();
     notificationWorkerRunning = false;
   }
 }
