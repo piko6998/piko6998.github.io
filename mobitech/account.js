@@ -1,6 +1,8 @@
 (() => {
   "use strict";
-  const API_BASE = String(window.MOBITECH_CONFIG?.API_BASE_URL || "").trim().replace(/\/+$/, "");
+  const API_BASE_VALUE = String(window.MOBITECH_CONFIG?.API_BASE_URL || "").trim();
+  const API_BASE = /^https:\/\//i.test(API_BASE_VALUE) ? API_BASE_VALUE.replace(/\/+$/, "") : "";
+  const API_BASE_INVALID = Boolean(API_BASE_VALUE && !API_BASE);
   const $ = id => document.getElementById(id);
   const state = {
     token: sessionStorage.getItem("mobitech_session") || "",
@@ -326,8 +328,13 @@
   }
   async function boot() {
     bind();
+    if(API_BASE_INVALID) {
+      $("apiNotice").textContent="Адрес сервера указан некорректно. Для защиты данных API личного кабинета должен использовать HTTPS. Данные не отправляются.";
+      $("apiNotice").classList.remove("hidden");
+      return;
+    }
     if(!API_BASE) {
-      $("apiNotice").innerHTML="Интерфейс личного кабинета уже подготовлен, но серверная часть ещё не развёрнута. До подключения API вход, отправка заявок и загрузка фотографий отключены — данные никуда не отправляются.";
+      $("apiNotice").textContent="Интерфейс личного кабинета подготовлен, но серверная часть ещё не развёрнута. До подключения API вход, отправка заявок и загрузка фотографий отключены — данные никуда не отправляются.";
       $("apiNotice").classList.remove("hidden");
       return;
     }
