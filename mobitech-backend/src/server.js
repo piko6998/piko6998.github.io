@@ -616,24 +616,42 @@ app.post("/v1/requests/:id/messages", {
   if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
   const body = clean(request.body.body);
   if (!body) return fail(reply, 400, "MESSAGE_EMPTY", "Введите сообщение");
-  const result = await db.query(
-    `INSERT INTO messages (conversation_id,sender_account_id,body)
-     SELECT id,$2,$3 FROM conversations WHERE request_id=$1
-     RETURNING id,conversation_id,body,created_at`,
-    [item.id, request.account.id, body]
-  );
-  const message = result.rows[0];
-  if (isStaff) {
-    const customer = await db.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [item.customer_id]);
-    if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at) {
-      await db.query(
-        "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
-        [message.id, customer.rows[0].id]
-      );
-      // Queued for background delivery with automatic retries.
+
+  // Save the message and notification outbox entry atomically.
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO messages (conversation_id,sender_account_id,body)
+       SELECT id,$2,$3 FROM conversations WHERE request_id=$1
+       RETURNING id,conversation_id,body,created_at`,
+      [item.id, request.account.id, body]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return fail(reply, 404, "CONVERSATION_NOT_FOUND", "Чат по заявке не найден");
     }
+    const message = result.rows[0];
+    if (isStaff) {
+      const customer = await client.query(
+        "SELECT id,email,email_verified_at FROM accounts WHERE id=$1",
+        [item.customer_id]
+      );
+      if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at) {
+        await client.query(
+          "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+          [message.id, customer.rows[0].id]
+        );
+      }
+    }
+    await client.query("COMMIT");
+    return reply.code(201).send({ ok: true, message });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
   }
-  return reply.code(201).send({ ok: true, message });
 });
 
 app.post("/v1/requests/:id/read", { preHandler: auth }, async (request, reply) => {
