@@ -158,13 +158,14 @@
   }
   async function submitAuth(event) {
     event.preventDefault();
+    if (!$("privacyAccepted").checked) return toast("Перед входом подтвердите ознакомление с политикой обработки данных.",true);
     const phone=$("phone").value.trim();
     if(!$("codeFields").classList.contains("hidden")) {
       const code=$("otpCode").value.trim();
       const fullName=$("fullName").value.trim();
       $("authSubmit").disabled=true;
       try {
-        const payload={phone,code}; if(fullName) payload.fullName=fullName;
+        const payload={phone,code,privacyAccepted:true}; if(fullName) payload.fullName=fullName;
         const data=await api("/v1/auth/otp/verify",{method:"POST",body:payload});
         state.token=data.token; state.phone=phone;
         sessionStorage.setItem("mobitech_session",state.token);
@@ -267,7 +268,8 @@
   async function saveEstimate() {
     if(!state.selectedId) return;
     const minRub=Number($("estimateMin").value),maxRub=Number($("estimateMax").value);
-    if(!Number.isInteger(minRub)||!Number.isInteger(maxRub)||maxRub<minRub) return toast("Проверьте диапазон стоимости.",true);
+    if($("estimateMin").value===""||$("estimateMax").value==="") return toast("Укажите обе границы стоимости.",true);
+    if(!Number.isInteger(minRub)||!Number.isInteger(maxRub)||minRub<0||maxRub<minRub) return toast("Проверьте диапазон стоимости.",true);
     try {
       await api("/v1/staff/requests/"+encodeURIComponent(state.selectedId)+"/estimate",{method:"PATCH",body:{minRub,maxRub,note:$("estimateNote").value.trim(),status:"estimated"}});
       toast("Оценка отправлена клиенту.");await openRequest(state.selectedId);await loadStaff();
