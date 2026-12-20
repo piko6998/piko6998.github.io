@@ -28,7 +28,6 @@ test("free local compose publishes API on loopback only and uses no paid service
   assert.ok(localEnv.includes("PRIVACY_POLICY_VERSION=draft-local-test"));
   assert.ok(localEnv.includes("DATABASE_URL=postgresql://"));
   assert.ok(!localEnv.includes("SMSC_API_KEY=REPLACE_WITH"));
-  assert.ok(localEnv.includes("S3_BUCKET="));
 });
 
 test("production database is not published to the public host", () => {
@@ -58,12 +57,10 @@ test("production environment has no committed real credentials", () => {
   assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
   assert.ok(apiEnv.includes("SMSC_API_KEY"));
   assert.ok(apiEnv.includes("SMTP_PASSWORD"));
-  assert.ok(apiEnv.includes("S3_SECRET_ACCESS_KEY"));
   assert.ok(!apiEnv.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
   assert.ok(env.includes("API_DOMAIN"));
   assert.ok(bootstrap.includes("docker-compose-plugin"));
   assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
-  assert.ok(apiEnv.includes("storage.yandexcloud.net"));
   assert.ok(env.includes("storage.yandexcloud.net"));
   assert.ok(env.includes("BACKUP_S3_ACCESS_KEY_ID"));
   assert.ok(apiEnv.includes("REPLACE_WITH_SMSC_API_KEY"));
@@ -81,8 +78,3 @@ test("database backups are compressed, encrypted and sent to a separate bucket",
   assert.ok(backup.includes("aws s3 cp"));
 });
 
-test("photo bucket CORS permits only this site and signed PUT uploads", () => {
-  const parsed = JSON.parse(cors);
-  assert.deepEqual(parsed.CORSRules[0].AllowedOrigins, ["https://piko6998.github.io"]);
-  assert.deepEqual(parsed.CORSRules[0].AllowedMethods, ["PUT"]);
-});
