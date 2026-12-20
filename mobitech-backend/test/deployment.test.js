@@ -43,8 +43,10 @@ test("production environment has no committed real credentials", () => {
   assert.ok(env.includes("API_DOMAIN"));
   assert.ok(bootstrap.includes("docker-compose-plugin"));
   assert.ok(env.includes("BACKUP_ENCRYPTION_PASSPHRASE"));
+  assert.ok(apiEnv.includes("storage.yandexcloud.net"));
   assert.ok(env.includes("storage.yandexcloud.net"));
   assert.ok(env.includes("BACKUP_S3_ACCESS_KEY_ID"));
+  assert.ok(apiEnv.includes("REPLACE_WITH_SMSC_API_KEY"));
   assert.ok(dockerignore.includes(".env.*"));
   assert.ok(dockerignore.includes(".git"));
 });
