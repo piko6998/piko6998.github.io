@@ -179,7 +179,7 @@
     } else {
       $("authSubmit").disabled=true;
       try {
-        await api("/v1/auth/otp/start",{method:"POST",body:{phone}});
+        await api("/v1/auth/otp/start",{method:"POST",body:{phone,privacyAccepted:true}});
         $("codeFields").classList.remove("hidden");
         $("changePhone").classList.remove("hidden");
         $("authSubmit").textContent="Войти";
