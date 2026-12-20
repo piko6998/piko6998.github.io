@@ -91,6 +91,22 @@ const publicProfile = row => ({
   role: row.role,
   createdAt: row.created_at
 });
+
+const publicRequest = row => ({
+  id: row.id,
+  service: row.service,
+  device: row.device,
+  model: row.model,
+  issue_description: row.issue_description,
+  scheduled_at: row.scheduled_at,
+  status: row.status,
+  estimate_min_rub: row.estimate_min_rub,
+  estimate_max_rub: row.estimate_max_rub,
+  estimate_note: row.estimate_note,
+  estimated_at: row.estimated_at,
+  created_at: row.created_at,
+  updated_at: row.updated_at
+});
 const fail = (reply, status, code, message) => reply.code(status).send({ ok: false, code, message });
 
 async function sendSms(phone, code) {
@@ -465,7 +481,7 @@ app.post("/v1/requests", {
      VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
     [request.account.id, service, clean(b.device) || null, clean(b.model) || null, issueDescription, b.scheduledAt || null]
   );
-  return reply.code(201).send({ ok: true, request: result.rows[0] });
+  return reply.code(201).send({ ok: true, request: publicRequest(result.rows[0]) });
 });
 
 app.get("/v1/requests", { preHandler: auth }, async request => {
@@ -473,7 +489,7 @@ app.get("/v1/requests", { preHandler: auth }, async request => {
     "SELECT * FROM repair_requests WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100",
     [request.account.id]
   );
-  return { ok: true, requests: result.rows };
+  return { ok: true, requests: result.rows.map(publicRequest) };
 });
 
 app.get("/v1/requests/:id", { preHandler: auth }, async (request, reply) => {
@@ -484,7 +500,7 @@ app.get("/v1/requests/:id", { preHandler: auth }, async (request, reply) => {
   const customer = isStaff
     ? (await db.query("SELECT full_name,phone_e164,email,email_verified_at FROM accounts WHERE id=$1", [item.customer_id])).rows[0]
     : null;
-  return { ok: true, request: item, photos: photos.rows, ...(customer ? { customer } : {}) };
+  return { ok: true, request: publicRequest(item), photos: photos.rows, ...(customer ? { customer } : {}) };
 });
 
 app.post("/v1/requests/:id/photos/upload-url", {
@@ -678,7 +694,15 @@ app.get("/v1/staff/requests", { preHandler: [auth, staffOnly] }, async request =
      FROM repair_requests r JOIN accounts a ON a.id=r.customer_id
      ORDER BY CASE WHEN r.status IN ('new','in_review') THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200`
   );
-  return { ok: true, requests: result.rows };
+  return {
+    ok: true,
+    requests: result.rows.map(row => ({
+      ...publicRequest(row),
+      customer_name: row.customer_name,
+      customer_phone: row.customer_phone,
+      customer_email: row.customer_email
+    }))
+  };
 });
 
 app.patch("/v1/staff/requests/:id/status", {
@@ -723,7 +747,7 @@ app.patch("/v1/staff/requests/:id/status", {
       );
     }
     await client.query("COMMIT");
-    return { ok: true, request: repair };
+    return { ok: true, request: publicRequest(repair) };
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch {}
     throw error;
