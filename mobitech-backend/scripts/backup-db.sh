@@ -35,6 +35,7 @@ ARCHIVE="$TMP_DIR/mobitech-postgres-$STAMP.dump.gz.enc"
 
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
   pg_dump -U mobitech -d mobitech --format=custom \
+  | gzip -1 \
   | openssl enc -aes-256-cbc -salt -pbkdf2 -iter 300000 \
       -pass env:BACKUP_ENCRYPTION_PASSPHRASE -out "$ARCHIVE"
 
