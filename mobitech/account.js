@@ -1,7 +1,9 @@
 (() => {
   "use strict";
   const API_BASE_VALUE = String(window.MOBITECH_CONFIG?.API_BASE_URL || "").trim();
-  const API_BASE = /^https:\/\//i.test(API_BASE_VALUE) ? API_BASE_VALUE.replace(/\/+$/, "") : "";
+  const localWebsite = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const localApi = localWebsite && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(API_BASE_VALUE);
+  const API_BASE = (/^https:\/\//i.test(API_BASE_VALUE) || localApi) ? API_BASE_VALUE.replace(/\/+$/, "") : "";
   const API_BASE_INVALID = Boolean(API_BASE_VALUE && !API_BASE);
   const $ = id => document.getElementById(id);
   const state = {
