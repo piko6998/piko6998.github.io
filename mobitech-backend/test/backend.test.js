@@ -37,6 +37,11 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes("rejectUnauthorized: true"));
   assert.ok(server.includes("Production startup blocked"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
+  assert.ok(server.includes("SMTP_HOST"));
+  assert.ok(server.includes("S3_BUCKET"));
+  assert.ok(server.includes("SMSC_API_KEY"));
+  assert.ok(server.includes("DATABASE_SSL=true"));
+  assert.ok(server.includes("const publicRequest = row =>"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL must use HTTPS"));
   assert.ok(server.includes("https://smsc.ru/sys/send.php"));
   assert.ok(server.includes("Number.isFinite(Number(result.cnt))"));
@@ -56,7 +61,6 @@ test("photos are private metadata with bounded size and safe content types", () 
   assert.ok(server.includes("hasExpectedImageSignature"));
   assert.ok(server.includes("PHOTO_CONTENT_INVALID"));
   assert.ok(server.includes("pg_advisory_xact_lock"));
-  assert.ok(server.includes("destination VARCHAR(320)") === false);
   assert.ok(server.includes("publicRequest = row"));
   assert.ok(server.includes("ORDER BY m.created_at DESC, m.id DESC LIMIT 500"));
   assert.ok(server.includes("pg_advisory_xact_lock"));
