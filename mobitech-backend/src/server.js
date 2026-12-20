@@ -25,6 +25,21 @@ if (process.env.NODE_ENV === "production" && new URL(process.env.PUBLIC_ACCOUNT_
 }
 
 if (process.env.NODE_ENV === "production") {
+  const valuesThatMustBeReplaced = [
+    "DATABASE_URL", "SESSION_SECRET", "PRIVACY_POLICY_VERSION", "SMSC_API_KEY",
+    "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
+    "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"
+  ];
+  const placeholders = valuesThatMustBeReplaced.filter(key => {
+    const value = String(process.env[key] || "");
+    return /REPLACE_WITH|CHANGE_ME|example\\.(ru|com)/i.test(value);
+  });
+  if (placeholders.length) {
+    throw new Error("Production startup blocked: replace template values for " + placeholders.join(", ") + ".");
+  }
+}
+
+if (process.env.NODE_ENV === "production") {
   const provider = String(process.env.SMS_PROVIDER || "smsc").toLowerCase();
   const missing = [
     "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM",
