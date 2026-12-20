@@ -14,6 +14,8 @@
 
 Это бюджетный первый запуск, а не отказоустойчивый кластер: если виртуальная машина выйдет из строя, API временно остановится. Резервные копии нужны для восстановления. Для более высокой доступности позднее можно вынести PostgreSQL в Managed PostgreSQL и запустить несколько экземпляров API.
 
+Подробная смета и разложение расчёта находятся в [COST-ESTIMATE.md](COST-ESTIMATE.md).
+
 ## Ориентировочная стоимость
 
 Расчёт сделан на 20 декабря 2026 года, для 30-дневного месяца и небольшой загрузки. Финальная сумма зависит от выбранной платформы, диска, трафика и фактического количества SMS.
@@ -103,16 +105,32 @@ aws s3api put-bucket-cors \
 
 ### 6. Установить Docker и запустить сервисы
 
-Скопировать в `mobitech-backend` файлы:
-- `docker-compose.production.yml`
-- `Caddyfile`
-- `.env.production.example` как `.env.production`
-
-Заполнить `.env.production` реальными значениями непосредственно на VM. Пароли PostgreSQL, `SESSION_SECRET` и пароль шифрования резервных копий сгенерировать случайными. Для URL PostgreSQL используйте hex-пароль без специальных URL-символов, чтобы строка подключения не требовала экранирования.
-
-Защитить файл:
+Получить репозиторий на VM и подготовить файлы:
 ```bash
-chmod 600 .env.production
+sudo mkdir -p /opt/mobitech
+sudo chown "$USER":"$USER" /opt/mobitech
+git clone https://github.com/piko6998/piko6998.github.io.git /opt/mobitech/repo
+cd /opt/mobitech/repo/mobitech-backend
+bash scripts/install-docker-ubuntu.sh
+```
+
+После повторного подключения по SSH создать **два раздельных файла окружения**:
+```bash
+cp .env.production.example .env.production
+cp .env.api.production.example .env.api.production
+chmod 600 .env.production .env.api.production
+```
+
+- `.env.production` содержит только домен, TLS-контакт, пароль PostgreSQL для Compose и отдельные реквизиты резервного копирования.
+- `.env.api.production` содержит ключи, которые нужны работающему API: SMSC, SMTP, S3 для фотографий, URL и пароль БД.
+
+Не объединять эти файлы. API-контейнер получает только `.env.api.production`, а Caddy — только домен и контакт для TLS. Секреты резервного копирования не передаются в приложение.
+
+Заполнить оба файла реальными значениями непосредственно на VM. Пароли PostgreSQL, `SESSION_SECRET` и пароль шифрования резервных копий сгенерировать случайными. Для URL PostgreSQL используйте hex-пароль без специальных URL-символов, чтобы строка подключения не требовала экранирования.
+
+Оба файла должны оставаться закрытыми:
+```bash
+chmod 600 .env.production .env.api.production
 ```
 
 Создать значение `PRIVACY_POLICY_VERSION` только после того, как владелец заполнил и утвердил опубликованную политику. Production-сервер откажется запускаться с версией `draft-*`.
@@ -133,7 +151,7 @@ Caddy автоматически запросит и обновит TLS-серт
 
 ### 7. Резервные копии
 
-Установить на VM AWS CLI и OpenSSL. Скрипт `scripts/backup-db.sh` делает дамп PostgreSQL, сжимает его, шифрует AES-256 и отправляет в отдельный приватный S3-бакет.
+Скрипт `scripts/install-docker-ubuntu.sh` устанавливает Docker Engine, Compose plugin, Git, AWS CLI и OpenSSL на Ubuntu 24.04 LTS. Установку выполнять из SSH-сессии обычного пользователя с правом sudo; после установки нужно переподключиться, чтобы вступило в силу членство в группе docker. Скрипт `scripts/backup-db.sh` делает дамп PostgreSQL, сжимает его, шифрует AES-256 и отправляет в отдельный приватный S3-бакет.
 
 Пример ежедневного запуска в 03:00:
 ```cron
