@@ -14,7 +14,12 @@ const cors = await readFile(new URL("../infra/yandex-object-storage-cors.json", 
 test("free local compose publishes API on loopback only and uses no paid services", async () => {
   const localCompose = await readFile(new URL("../docker-compose.yml", import.meta.url), "utf8");
   const localEnv = await readFile(new URL("../.env.local.example", import.meta.url), "utf8");
+  const localStarter = await readFile(new URL("../scripts/start-local.ps1", import.meta.url), "utf8");
+  const localGuide = await readFile(new URL("../LOCAL-DEVELOPMENT.md", import.meta.url), "utf8");
   assert.ok(localCompose.includes('"127.0.0.1:8080:8080"'));
+  assert.ok(localStarter.includes("docker compose up --build -d"));
+  assert.ok(localStarter.includes("127.0.0.1"));
+  assert.ok(localGuide.includes("Не вводите телефоны клиентов"));
   for (const migration of ["001_initial_schema.sql", "002_privacy_consent.sql", "003_email_retry_queue.sql", "004_otp_destination_length.sql"]) {
     assert.ok(localCompose.includes(migration), "Missing local database migration: " + migration);
   }
