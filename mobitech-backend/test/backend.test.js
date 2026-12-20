@@ -40,6 +40,8 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL must use HTTPS"));
   assert.ok(server.includes("https://smsc.ru/sys/send.php"));
+  assert.ok(server.includes("Number.isFinite(Number(result.cnt))"));
+  assert.ok(server.includes('crypto.createHmac("sha256", process.env.SESSION_SECRET)'));
   assert.ok(server.includes('params.set("apikey", apiKey)'));
   assert.ok(server.includes('fmt: "3"'));
   assert.ok(server.includes('process.env.NODE_ENV === "production"'));
