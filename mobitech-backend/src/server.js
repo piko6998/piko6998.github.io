@@ -206,15 +206,17 @@ app.post("/v1/auth/otp/start", {
 
 app.post("/v1/auth/otp/verify", {
   config: { rateLimit: { max: 8, timeWindow: "15 minutes" } },
-  schema: { body: { type: "object", required: ["phone", "code"], properties: {
+  schema: { body: { type: "object", required: ["phone", "code", "privacyAccepted"], properties: {
     phone: { type: "string", minLength: 9, maxLength: 16 },
     code: { type: "string", pattern: "^[0-9]{6}$" },
-    fullName: { type: "string", minLength: 2, maxLength: 80 }
+    fullName: { type: "string", minLength: 2, maxLength: 80 },
+    privacyAccepted: { type: "boolean" }
   }, additionalProperties: false } }
 }, async (request, reply) => {
   const phone = clean(request.body.phone);
   const code = clean(request.body.code);
   const fullName = clean(request.body.fullName);
+  if (request.body.privacyAccepted !== true) return fail(reply, 400, "CONSENT_REQUIRED", "Для входа подтвердите ознакомление с политикой обработки данных.");
   if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Некорректный номер");
   const valid = await verifyOtp("phone_sign_in", phone, code, false);
   if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
@@ -240,6 +242,12 @@ app.post("/v1/auth/otp/verify", {
       if (!account) throw error;
     }
   }
+  const consentVersion = process.env.PRIVACY_POLICY_VERSION || "draft-1";
+  result = await db.query(
+    "UPDATE accounts SET personal_data_consent_at=now(),personal_data_consent_version=$2 WHERE id=$1 RETURNING *",
+    [account.id, consentVersion]
+  );
+  account = result.rows[0];
   const token = crypto.randomBytes(32).toString("base64url");
   await db.query(
     "INSERT INTO account_sessions (account_id, token_hash, expires_at) VALUES ($1,$2,now()+($3 * interval '1 day'))",
