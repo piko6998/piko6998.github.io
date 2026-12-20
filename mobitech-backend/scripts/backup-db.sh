@@ -41,7 +41,7 @@ docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
       --output "$ARCHIVE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
 
 aws s3 cp "$ARCHIVE" \
-  "s3://$BACKUP_BUCKET/postgres/mobitech-postgres-$STAMP.dump.gz.enc" \
+  "s3://$BACKUP_BUCKET/postgres/mobitech-postgres-$STAMP.dump.gz.gpg" \
   --endpoint-url "$S3_ENDPOINT" \
   --only-show-errors
 
