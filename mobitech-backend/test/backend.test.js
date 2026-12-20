@@ -28,6 +28,9 @@ test("OTP codes are hashed and expire", () => {
   assert.match(server, /argon2\.hash\(code\)/);
   assert.match(schema, /code_hash TEXT NOT NULL/);
   assert.match(server, /privacyAccepted/);
+  assert.ok(server.includes('CONSENT_REQUIRED'));
+  assert.ok(server.includes('processEmailNotifications'));
+  assert.ok(server.includes('attempts < 10'));
   assert.match(schema, /personal_data_consent_at TIMESTAMPTZ/);
   assert.match(schema, /expires_at TIMESTAMPTZ NOT NULL/);
 });
@@ -43,4 +46,6 @@ test("photos are private metadata with bounded size and safe content types", () 
 test("email notifications require verified email in application logic", () => {
   assert.match(server, /email_verified_at/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS email_notifications/);
+  assert.ok(schema.includes('processing'));
+  assert.ok(schema.includes('locked_at TIMESTAMPTZ'));
 });
