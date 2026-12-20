@@ -36,6 +36,8 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes("DATABASE_SSL_CA_BASE64"));
   assert.ok(server.includes("rejectUnauthorized: true"));
   assert.ok(server.includes("Production startup blocked"));
+  assert.ok(server.includes("valuesThatMustBeReplaced"));
+  assert.ok(server.includes("replace template values"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
   assert.ok(server.includes("SMTP_HOST"));
   assert.ok(server.includes("S3_BUCKET"));
