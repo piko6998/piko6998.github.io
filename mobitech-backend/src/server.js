@@ -15,6 +15,10 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
 if (process.env.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
+const privacyPolicyVersion = String(process.env.PRIVACY_POLICY_VERSION || "draft-1").trim();
+if (process.env.NODE_ENV === "production" && (!privacyPolicyVersion || /^draft/i.test(privacyPolicyVersion))) {
+  throw new Error("Production startup blocked: set PRIVACY_POLICY_VERSION to the approved, published privacy policy version.");
+}
 
 const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
