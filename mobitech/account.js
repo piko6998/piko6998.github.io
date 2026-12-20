@@ -122,7 +122,6 @@
       const estimate=r.estimate_min_rub!=null
         ?'<div id="estimateDisplay" class="estimate-box"><div class="detail-label">Предварительная стоимость</div><div class="price">'+money(r.estimate_min_rub)+' – '+money(r.estimate_max_rub)+'</div><div class="muted">'+esc(r.estimate_note||"Итоговая стоимость может измениться после диагностики.")+'</div></div>'
         :'<div id="estimateDisplay" class="estimate-box"><div class="detail-label">Стоимость</div><div class="muted">Мастер ещё не подготовил предварительную оценку. Она появится здесь после диагностики.</div></div>';
-      const photoHtml=(data.photos||[]).length?'<div class="photos">'+(data.photos||[]).map((p,i)=>'<a href="#" class="photo-link" data-photo-id="'+esc(p.id)+'">Фото '+(i+1)+' · открыть</a>').join("")+'</div>':'<div class="muted">Фотографии не приложены.</div>';
       const customerHtml=state.isStaff&&data.customer
         ? '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Клиент</span><div class="detail-value">'+esc(data.customer.full_name)+' · '+esc(data.customer.phone_e164)+(data.customer.email?' · '+esc(data.customer.email):'')+'</div></div>'
         : "";
@@ -133,21 +132,7 @@
         '<div class="detail-item"><span class="detail-label">Статус</span><div id="requestStatusDisplay" class="detail-value">'+esc(labels[r.status]||r.status)+'</div></div>'+
         '<div class="detail-item"><span class="detail-label">Дата создания</span><div class="detail-value">'+esc(fmtDate(r.created_at))+'</div></div>'+
         '<div class="detail-item"><span class="detail-label">Желаемая дата визита</span><div class="detail-value">'+esc(r.scheduled_at?fmtDate(r.scheduled_at):"Не указана")+'</div></div>'+
-        '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Описание неисправности</span><div class="detail-value">'+esc(r.issue_description)+'</div></div>'+
-        '</div><div class="divider"></div><h3>Фотографии</h3>'+photoHtml;
-      $("detailContent").querySelectorAll("[data-photo-id]").forEach(link=>link.addEventListener("click",async ev=>{
-        ev.preventDefault();
-        const popup=window.open("about:blank","_blank");
-        if(popup) popup.opener=null;
-        try {
-          const result=await api("/v1/requests/"+encodeURIComponent(id)+"/photos/"+encodeURIComponent(link.dataset.photoId)+"/view-url");
-          if(popup) popup.location.href=result.url;
-          else toast("Браузер заблокировал новое окно. Разрешите открытие вкладок и повторите попытку.",true);
-        } catch(e) {
-          if(popup) popup.close();
-          toast(e.message,true);
-        }
-      }));
+        '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Описание неисправности</span><div class="detail-value">'+esc(r.issue_description)+'</div></div>'+;
       $("staffControls").classList.toggle("hidden",!state.isStaff);
       if(state.isStaff) {
         $("staffStatus").value=r.status||"new";
@@ -229,34 +214,17 @@
     await loadRequests();
     activatePanel("requestsPanel");
   }
-  async function uploadPhotos(requestId, files) {
-    for(const file of files) {
-      const upload=await api("/v1/requests/"+encodeURIComponent(requestId)+"/photos/upload-url",{method:"POST",body:{contentType:file.type,sizeBytes:file.size}});
-      const put=await fetch(upload.uploadUrl,{method:"PUT",headers:upload.requiredHeaders,body:file});
-      if(!put.ok) throw new Error("Не удалось загрузить фото «"+file.name+"».");
-      await api("/v1/requests/"+encodeURIComponent(requestId)+"/photos/complete",{method:"POST",body:{photoId:upload.photoId,contentType:file.type,sizeBytes:file.size}});
-    }
-  }
   async function submitRequest(event) {
     event.preventDefault();
-    const files=Array.from($("photos").files||[]);
-    const allowed=["image/jpeg","image/png","image/webp"];
-    if(files.length>5) return toast("Можно прикрепить не более пяти фотографий.",true);
-    if(files.some(f=>!allowed.includes(f.type)||f.size>8*1024*1024)) return toast("Фото должны быть JPG, PNG или WebP размером до 8 МБ каждое.",true);
     const button=$("createRequestBtn"); button.disabled=true; button.textContent="Отправка…";
     try {
       const scheduled=$("scheduledAt").value;
       const payload={service:$("service").value,device:$("device").value,model:$("model").value.trim(),issueDescription:$("issue").value.trim()};
       if(scheduled) payload.scheduledAt=new Date(scheduled).toISOString();
       const data=await api("/v1/requests",{method:"POST",body:payload});
-      let photoWarning="";
-      if(files.length) {
-        try { await uploadPhotos(data.request.id,files); }
-        catch(e){photoWarning=" Загрузка фото не завершена: "+e.message;}
-      }
       $("requestForm").reset();
       await loadRequests(); await openRequest(data.request.id);
-      toast(photoWarning ? "Заявка создана."+photoWarning : "Заявка создана.",Boolean(photoWarning));
+      toast("Заявка создана.");
     } catch(e){toast(e.message,true);}
     finally{button.disabled=false;button.textContent="Отправить заявку";}
   }
