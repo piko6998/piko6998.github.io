@@ -1,0 +1,15 @@
+{
+  email {$TLS_CONTACT_EMAIL}
+}
+
+{$API_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    -Server
+  }
+
+  reverse_proxy api:8080
+}
