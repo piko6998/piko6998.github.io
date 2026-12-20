@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      NODE_ENV: development
       DATABASE_SSL: "false"
     ports:
       - "8080:8080"
