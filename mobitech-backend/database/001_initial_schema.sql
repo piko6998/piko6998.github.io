@@ -151,8 +151,9 @@ CREATE TABLE IF NOT EXISTS email_notifications (
   recipient_account_id UUID NOT NULL
     REFERENCES accounts(id) ON DELETE CASCADE,
   status VARCHAR(16) NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'sent', 'failed')),
+    CHECK (status IN ('pending', 'processing', 'sent', 'failed')),
   attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 10),
+  locked_at TIMESTAMPTZ,
   sent_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (message_id, recipient_account_id)
