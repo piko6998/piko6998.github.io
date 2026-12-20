@@ -11,6 +11,18 @@ const backup = await readFile(new URL("../scripts/backup-db.sh", import.meta.url
 const bootstrap = await readFile(new URL("../scripts/install-docker-ubuntu.sh", import.meta.url), "utf8");
 const cors = await readFile(new URL("../infra/yandex-object-storage-cors.json", import.meta.url), "utf8");
 
+test("free local compose publishes API on loopback only and uses no paid services", async () => {
+  const localCompose = await readFile(new URL("../docker-compose.yml", import.meta.url), "utf8");
+  const localEnv = await readFile(new URL("../.env.local.example", import.meta.url), "utf8");
+  assert.ok(localCompose.includes('"127.0.0.1:8080:8080"'));
+  assert.ok(localEnv.includes("NODE_ENV=development"));
+  assert.ok(localEnv.includes("SMS_PROVIDER=console"));
+  assert.ok(localEnv.includes("PRIVACY_POLICY_VERSION=draft-local-test"));
+  assert.ok(localEnv.includes("DATABASE_URL=postgresql://"));
+  assert.ok(!localEnv.includes("SMSC_API_KEY=REPLACE_WITH"));
+  assert.ok(localEnv.includes("S3_BUCKET="));
+});
+
 test("production database is not published to the public host", () => {
   const dbBlock = compose.split(/^  api:/m)[0];
   assert.ok(dbBlock.includes("networks:\n      - data"));
