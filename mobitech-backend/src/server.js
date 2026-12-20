@@ -19,6 +19,9 @@ const privacyPolicyVersion = String(process.env.PRIVACY_POLICY_VERSION || "draft
 if (process.env.NODE_ENV === "production" && (!privacyPolicyVersion || /^draft/i.test(privacyPolicyVersion))) {
   throw new Error("Production startup blocked: set PRIVACY_POLICY_VERSION to the approved, published privacy policy version.");
 }
+if (process.env.NODE_ENV === "production" && new URL(process.env.PUBLIC_ACCOUNT_URL).protocol !== "https:") {
+  throw new Error("Production startup blocked: PUBLIC_ACCOUNT_URL must use HTTPS.");
+}
 
 const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
 const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
@@ -168,7 +171,7 @@ async function processEmailNotifications() {
       const isEstimate = row.body.startsWith("Предварительная оценка ремонта:");
       const subject = isEstimate ? "Мастер подготовил оценку — МобиTech" : "Мастер ответил — МобиTech";
       const message = isEstimate
-        ? "По вашей заявке подготовлена предварительная оценка. Откройте личный кабинет: " + process.env.PUBLIC_SITE_URL + "\n\nИтоговая стоимость может измениться после диагностики."
+        ? "По вашей заявке подготовлена предварительная оценка. Откройте личный кабинет: " + process.env.PUBLIC_ACCOUNT_URL + "\n\nИтоговая стоимость может измениться после диагностики."
         : "По вашей заявке появилось новое сообщение от мастера. Откройте личный кабинет: " + process.env.PUBLIC_ACCOUNT_URL;
       try {
         await sendEmail(row.email, subject, message);
