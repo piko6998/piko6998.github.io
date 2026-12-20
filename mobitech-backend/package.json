@@ -13,8 +13,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.750.0",
-    "@aws-sdk/s3-request-presigner": "^3.750.0",
     "argon2": "^0.41.1",
     "fastify": "^5.2.1",
     "@fastify/cors": "^10.0.2",
