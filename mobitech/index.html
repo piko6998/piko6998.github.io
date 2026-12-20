@@ -1281,54 +1281,40 @@
             font-family: var(--font-mono);
         }
 
-        .time-slots {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));
-            gap: 8px;
-        }
-        .time-slot {
-            padding: 14px 8px;
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(192, 192, 192, 0.15);
-            border-radius: var(--radius-sm);
-            color: #fff;
-            font-family: var(--font-mono);
-            font-size: 0.9rem;
-            font-weight: 600;
-            cursor: pointer;
-            text-align: center;
-            transition: all 0.3s;
+        .time-picker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(12px, 4vw, 34px);
+            padding: 22px 14px 18px;
+            border: 1px solid rgba(192,192,192,.18);
+            border-radius: var(--radius-md);
+            background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.015));
+            max-width: 430px;
+            margin: 0 auto;
             user-select: none;
-            letter-spacing: 1px;
         }
-        .time-slot:hover:not(.past) {
-            border-color: var(--silver);
-            background: rgba(255,255,255,0.06);
-            transform: translateY(-2px);
+        .time-wheel { width: min(34vw, 118px); display:flex; flex-direction:column; align-items:center; gap:7px; }
+        .wheel-caption { color:var(--silver-mid); font: .65rem var(--font-mono); letter-spacing:2px; text-transform:uppercase; }
+        .wheel-arrow {
+            width:100%; height:30px; border:0; border-radius:8px; background:rgba(255,255,255,.055);
+            color:#aaa; font-size:19px; cursor:pointer; transition:.2s;
         }
-        .time-slot.active {
-            background: var(--silver-gradient);
-            background-size: 200% auto;
-            color: var(--black);
-            border-color: transparent;
-            animation: shine 4s linear infinite;
-            font-weight: 800;
+        .wheel-arrow:hover { background:rgba(255,255,255,.14); color:#fff; }
+        .wheel-window { width:100%; display:flex; flex-direction:column; align-items:stretch; gap:3px; }
+        .wheel-neighbor {
+            height:27px; border:0; background:transparent; color:#656565; font: .8rem var(--font-mono); cursor:pointer;
         }
-        .time-slot.past {
-            background: rgba(255,255,255,0.01);
-            color: #444;
-            cursor: not-allowed;
-            text-decoration: line-through;
+        .wheel-current {
+            display:flex; align-items:center; justify-content:center; min-height:58px;
+            border-top:1px solid rgba(192,192,192,.3); border-bottom:1px solid rgba(192,192,192,.3);
+            color:#fff; font:700 clamp(1.9rem, 7vw, 2.5rem) var(--font-mono); letter-spacing:2px;
+            text-shadow:0 0 18px rgba(255,255,255,.12);
         }
-        .time-slots-empty {
-            padding: 30px 20px;
-            text-align: center;
-            color: #666;
-            font-style: italic;
-            border: 1px dashed rgba(192,192,192,0.2);
-            border-radius: var(--radius-sm);
-            grid-column: 1 / -1;
-        }
+        .wheel-separator { color:#aaa; font:700 2rem var(--font-mono); padding-top:22px; }
+        .wheel-hint { position:absolute; transform:translateY(112px); color:#777; font-size:.72rem; text-align:center; width:100%; pointer-events:none; }
+        .time-picker { position:relative; margin-bottom:22px; }
+        @media(max-width:480px) { .time-picker { gap:10px; padding:18px 10px 20px; } .time-wheel { width:34vw; } }
 
         .features { padding: 140px 6%; background: #ffffff; text-align: center; }
         .features-grid {
@@ -1856,8 +1842,29 @@
 
                     <div class="calendar-section">
                         <label class="calendar-label">Выберите время визита *</label>
-                        <div class="time-slots" id="timeSlots">
-                            <div class="time-slots-empty">Сначала выберите дату</div>
+                        <div class="time-picker" id="timeSlots" aria-label="Выбор времени визита">
+                            <div class="time-wheel" data-wheel="hours">
+                                <div class="wheel-caption">Часы</div>
+                                <button type="button" class="wheel-arrow" data-step="-1" aria-label="Уменьшить часы">⌃</button>
+                                <div class="wheel-window">
+                                    <button type="button" class="wheel-neighbor" data-offset="-1" aria-label="Предыдущий час">—</button>
+                                    <div class="wheel-current" data-value="hours">10</div>
+                                    <button type="button" class="wheel-neighbor" data-offset="1" aria-label="Следующий час">11</button>
+                                </div>
+                                <button type="button" class="wheel-arrow" data-step="1" aria-label="Увеличить часы">⌄</button>
+                            </div>
+                            <div class="wheel-separator">:</div>
+                            <div class="time-wheel" data-wheel="minutes">
+                                <div class="wheel-caption">Минуты</div>
+                                <button type="button" class="wheel-arrow" data-step="-1" aria-label="Уменьшить минуты">⌃</button>
+                                <div class="wheel-window">
+                                    <button type="button" class="wheel-neighbor" data-offset="-1" aria-label="Предыдущие минуты">—</button>
+                                    <div class="wheel-current" data-value="minutes">00</div>
+                                    <button type="button" class="wheel-neighbor" data-offset="1" aria-label="Следующие минуты">10</button>
+                                </div>
+                                <button type="button" class="wheel-arrow" data-step="1" aria-label="Увеличить минуты">⌄</button>
+                            </div>
+                            <div class="wheel-hint" id="wheelHint">Выберите удобное время</div>
                         </div>
                     </div>
 
@@ -2003,31 +2010,22 @@
         })();
 
         // ============================================
-        // КАСТОМНЫЙ КАЛЕНДАРЬ
+        // КАЛЕНДАРЬ И ВЫБОР ВРЕМЕНИ — ДВА ВЕРТИКАЛЬНЫХ БАРАБАНА
         // ============================================
         (function() {
             const dateTabs = document.getElementById('dateTabs');
-            const timeSlots = document.getElementById('timeSlots');
+            const timePicker = document.getElementById('timeSlots');
             const visitDateInput = document.getElementById('visitDateInput');
             const visitTimeInput = document.getElementById('visitTimeInput');
+            const hoursDisplay = timePicker.querySelector('[data-value="hours"]');
+            const minutesDisplay = timePicker.querySelector('[data-value="minutes"]');
+            const wheelHint = document.getElementById('wheelHint');
 
             const DAY_NAMES = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
             const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+            const HOURS = Array.from({length: 11}, (_, i) => i + 10);
+            const MINUTES = [0, 10, 20, 30, 40, 50];
 
-            // Слоты с шагом 10 минут: 10:00 - 20:50
-            function generateSlots() {
-                const slots = [];
-                for (let h = 10; h <= 20; h++) {
-                    for (let m = 0; m < 60; m += 10) {
-                        if (h === 20 && m > 50) continue;
-                        slots.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-                    }
-                }
-                return slots;
-            }
-            const ALL_SLOTS = generateSlots();
-
-            // 14 дней вперёд
             function generateDays() {
                 const days = [];
                 const today = new Date();
@@ -2039,16 +2037,70 @@
                 }
                 return days;
             }
-
             function formatDateKey(date) {
-                const y = date.getFullYear();
-                const m = String(date.getMonth() + 1).padStart(2, '0');
-                const d = String(date.getDate()).padStart(2, '0');
-                return `${y}-${m}-${d}`;
+                return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
             }
 
             let selectedDate = null;
-            let selectedTime = null;
+            let selectedHour = 10;
+            let selectedMinute = 0;
+
+            function isAvailable(hour, minute) {
+                if (hour < 10 || hour > 20 || (hour === 20 && minute > 50)) return false;
+                const now = new Date();
+                if (selectedDate !== formatDateKey(now)) return true;
+                const candidate = new Date(now);
+                candidate.setHours(hour, minute, 0, 0);
+                return candidate.getTime() >= now.getTime() + 30 * 60 * 1000;
+            }
+            function nearestAvailable() {
+                for (const h of HOURS) for (const m of MINUTES) if (isAvailable(h,m)) return [h,m];
+                return null;
+            }
+            function updateWheel() {
+                hoursDisplay.textContent = String(selectedHour).padStart(2,'0');
+                minutesDisplay.textContent = String(selectedMinute).padStart(2,'0');
+                const hourPrev = hoursDisplay.parentElement.querySelector('[data-offset="-1"]');
+                const hourNext = hoursDisplay.parentElement.querySelector('[data-offset="1"]');
+                const minutePrev = minutesDisplay.parentElement.querySelector('[data-offset="-1"]');
+                const minuteNext = minutesDisplay.parentElement.querySelector('[data-offset="1"]');
+                hourPrev.textContent = HOURS.includes(selectedHour-1) ? String(selectedHour-1).padStart(2,'0') : '—';
+                hourNext.textContent = HOURS.includes(selectedHour+1) ? String(selectedHour+1).padStart(2,'0') : '—';
+                minutePrev.textContent = String((selectedMinute+50)%60).padStart(2,'0');
+                minuteNext.textContent = String((selectedMinute+10)%60).padStart(2,'0');
+                const valid = isAvailable(selectedHour, selectedMinute);
+                const time = String(selectedHour).padStart(2,'0')+':'+String(selectedMinute).padStart(2,'0');
+                visitTimeInput.value = valid ? time : '';
+                wheelHint.textContent = valid ? 'Выбрано время ' + time : 'Это время уже недоступно';
+                timePicker.classList.toggle('wheel-invalid', !valid);
+            }
+            function changeWheel(which, step) {
+                if (which === 'hours') {
+                    const index = HOURS.indexOf(selectedHour);
+                    selectedHour = HOURS[Math.max(0, Math.min(HOURS.length-1, index+step))];
+                } else {
+                    const index = MINUTES.indexOf(selectedMinute);
+                    selectedMinute = MINUTES[Math.max(0, Math.min(MINUTES.length-1, index+step))];
+                }
+                updateWheel();
+            }
+            timePicker.querySelectorAll('.time-wheel').forEach(wheel => {
+                const which = wheel.dataset.wheel;
+                wheel.querySelectorAll('[data-step]').forEach(btn => btn.addEventListener('click', () => changeWheel(which, Number(btn.dataset.step))));
+                wheel.querySelectorAll('[data-offset]').forEach(btn => btn.addEventListener('click', () => changeWheel(which, Number(btn.dataset.offset))));
+                let touchStartY = null;
+                wheel.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, {passive:true});
+                wheel.addEventListener('touchend', e => {
+                    if (touchStartY === null) return;
+                    const delta = touchStartY - e.changedTouches[0].clientY;
+                    if (Math.abs(delta) > 18) changeWheel(which, delta > 0 ? 1 : -1);
+                    touchStartY = null;
+                }, {passive:true});
+                wheel.addEventListener('wheel', e => {
+                    e.preventDefault();
+                    changeWheel(which, e.deltaY > 0 ? 1 : -1);
+                }, {passive:false});
+            });
 
             function renderDates() {
                 const days = generateDays();
@@ -2057,85 +2109,28 @@
                     const tab = document.createElement('div');
                     tab.className = 'date-tab' + (i === 0 ? ' active' : '');
                     tab.dataset.date = formatDateKey(d);
-                    tab.innerHTML = `
-                        <div class="day-name">${i === 0 ? 'Сегодня' : DAY_NAMES[d.getDay()]}</div>
-                        <div class="day-num">${d.getDate()}</div>
-                        <div class="month">${MONTHS[d.getMonth()]}</div>
-                    `;
+                    tab.innerHTML = '<div class="day-name">' + (i === 0 ? 'Сегодня' : DAY_NAMES[d.getDay()]) + '</div><div class="day-num">' + d.getDate() + '</div><div class="month">' + MONTHS[d.getMonth()] + '</div>';
                     tab.addEventListener('click', () => selectDate(tab.dataset.date));
                     dateTabs.appendChild(tab);
                 });
-                if (days.length > 0) {
-                    selectDate(formatDateKey(days[0]));
-                }
+                if (days.length) selectDate(formatDateKey(days[0]));
             }
-
             function selectDate(dateKey) {
                 selectedDate = dateKey;
-                selectedTime = null;
                 visitDateInput.value = dateKey;
-                visitTimeInput.value = '';
-
-                document.querySelectorAll('.date-tab').forEach(tab => {
-                    tab.classList.toggle('active', tab.dataset.date === dateKey);
-                });
-
-                renderTimeSlots();
-            }
-
-            function renderTimeSlots() {
-                timeSlots.innerHTML = '';
-
-                // Текущее время + 30 минут (буфер)
-                const now = new Date();
-                const todayKey = formatDateKey(now);
-                const bufferMs = 30 * 60 * 1000;
-                const cutoff = new Date(now.getTime() + bufferMs);
-                const cutoffH = cutoff.getHours();
-                const cutoffM = cutoff.getMinutes();
-
-                let hasAvailable = false;
-
-                ALL_SLOTS.forEach(slot => {
-                    const [h, m] = slot.split(':').map(Number);
-                    let isPast = false;
-
-                    // Если выбран сегодня — проверяем прошло ли время
-                    if (selectedDate === todayKey) {
-                        if (h < cutoffH || (h === cutoffH && m < cutoffM)) {
-                            isPast = true;
-                        }
-                    }
-
-                    const el = document.createElement('div');
-                    el.className = 'time-slot';
-                    el.textContent = slot;
-                    el.dataset.time = slot;
-
-                    if (isPast) {
-                        el.classList.add('past');
-                        el.title = 'Время уже прошло';
-                    } else {
-                        hasAvailable = true;
-                        el.addEventListener('click', () => selectTime(slot));
-                    }
-
-                    timeSlots.appendChild(el);
-                });
-
-                if (!hasAvailable) {
-                    timeSlots.innerHTML = '<div class="time-slots-empty">На сегодня свободного времени больше нет. Выберите другой день.</div>';
+                document.querySelectorAll('.date-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.date === dateKey));
+                const first = nearestAvailable();
+                if (first) {
+                    selectedHour = first[0];
+                    selectedMinute = first[1];
+                    wheelHint.textContent = 'Выберите удобное время';
+                } else {
+                    selectedHour = 20;
+                    selectedMinute = 50;
+                    wheelHint.textContent = 'На эту дату свободного времени больше нет';
                 }
+                updateWheel();
             }
-
-            function selectTime(time) {
-                selectedTime = time;
-                visitTimeInput.value = time;
-                document.querySelectorAll('.time-slot').forEach(el => {
-                    el.classList.toggle('active', el.dataset.time === time);
-                });
-            }
-
             renderDates();
         })();
 
