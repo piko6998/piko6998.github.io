@@ -7,4 +7,7 @@ ALTER TABLE email_notifications
   CHECK (status IN ('pending', 'processing', 'sent', 'failed'));
 ALTER TABLE email_notifications
   ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS email_notifications_retry_idx
+  ON email_notifications (status, created_at)
+  WHERE status IN ('pending', 'failed', 'processing');
 COMMIT;
