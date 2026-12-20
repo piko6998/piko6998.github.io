@@ -347,7 +347,6 @@ app.get("/ready", async (request, reply) => {
 });
 
 app.post("/v1/auth/otp/start", {
-  config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
   schema: { body: { type: "object", required: ["phone", "privacyAccepted"], properties: {
     phone: { type: "string", minLength: 9, maxLength: 16 },
     privacyAccepted: { type: "boolean" }
@@ -376,7 +375,6 @@ app.post("/v1/auth/otp/start", {
 });
 
 app.post("/v1/auth/otp/verify", {
-  config: { rateLimit: { max: 8, timeWindow: "15 minutes" } },
   schema: { body: { type: "object", required: ["phone", "code", "privacyAccepted"], properties: {
     phone: { type: "string", minLength: 9, maxLength: 16 },
     code: { type: "string", pattern: "^[0-9]{6}$" },
@@ -447,7 +445,6 @@ app.patch("/v1/me", {
 
 app.post("/v1/me/email/start", {
   preHandler: auth,
-  config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
   schema: { body: { type: "object", required: ["email"], properties: { email: { type: "string", maxLength: 254 } }, additionalProperties: false } }
 }, async (request, reply) => {
   const email = clean(request.body.email).toLowerCase();
