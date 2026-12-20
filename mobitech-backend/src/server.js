@@ -106,7 +106,7 @@ async function createOtp(purpose, destination) {
   return code;
 }
 
-async function verifyOtp(purpose, destination, code) {
+async function verifyOtp(purpose, destination, code, consume = true) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -128,7 +128,7 @@ async function verifyOtp(purpose, destination, code) {
       await client.query("COMMIT");
       return false;
     }
-    await client.query("UPDATE otp_challenges SET consumed_at=now() WHERE id=$1", [challenge.id]);
+    if (consume) await client.query("UPDATE otp_challenges SET consumed_at=now() WHERE id=$1", [challenge.id]);
     await client.query("COMMIT");
     return true;
   } catch (error) {
@@ -206,12 +206,15 @@ app.post("/v1/auth/otp/verify", {
   const code = clean(request.body.code);
   const fullName = clean(request.body.fullName);
   if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Некорректный номер");
-  const valid = await verifyOtp("phone_sign_in", phone, code);
+  const valid = await verifyOtp("phone_sign_in", phone, code, false);
   if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
   let result = await db.query("SELECT * FROM accounts WHERE phone_e164=$1 AND disabled_at IS NULL", [phone]);
   let account = result.rows[0];
   if (!account && fullName.length < 2) {
     return fail(reply, 400, "NAME_REQUIRED", "Для первой регистрации укажите имя");
+  }
+  if (!await verifyOtp("phone_sign_in", phone, code, true)) {
+    return fail(reply, 400, "OTP_INVALID", "Код уже использован или срок его действия истёк");
   }
   if (!account) {
     try {
