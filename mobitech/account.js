@@ -290,7 +290,7 @@
   }
   function bind() {
     $("authForm").addEventListener("submit",submitAuth);
-    $("changePhone").addEventListener("click",()=>{ $("codeFields").classList.add("hidden");$("nameField").classList.add("hidden");$("changePhone").classList.add("hidden");$("authSubmit").textContent="Получить код";$("otpCode").value=""; });
+    $("changePhone").addEventListener("click",()=>{ $("codeFields").classList.add("hidden");$("nameField").classList.add("hidden");$("changePhone").classList.add("hidden");$("authSubmit").textContent="Получить код";$("otpCode").value="";$("otpCode").required=false; });
     document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>activatePanel(btn.dataset.panel)));
     $("logoutBtn").addEventListener("click",logout);
     $("refreshRequests").addEventListener("click",()=>loadRequests().catch(e=>toast(e.message,true)));
