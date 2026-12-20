@@ -62,7 +62,7 @@ await app.register(cors, {
 });
 await app.register(rateLimit, { global: true, max: 120, timeWindow: "1 minute" });
 
-const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const sha256 = value => crypto.createHmac("sha256", process.env.SESSION_SECRET).update(value).digest("hex");
 const randomCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
 const phonePattern = /^\+[1-9][0-9]{7,14}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
