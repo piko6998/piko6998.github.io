@@ -46,9 +46,6 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes("replace template values"));
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
   assert.ok(server.includes("SMTP_HOST"));
-  assert.ok(server.includes("S3_BUCKET"));
-  assert.ok(server.includes("S3_ENDPOINT"));
-  assert.ok(server.includes("private, no-store, max-age=0"));
   assert.ok(server.includes("SMSC_API_KEY"));
   assert.ok(server.includes("DATABASE_SSL=true"));
   assert.ok(server.includes("const publicRequest = row =>"));
@@ -64,17 +61,10 @@ test("OTP codes are hashed and expire", () => {
   assert.match(schema, /destination VARCHAR\(320\) NOT NULL/);
 });
 
-test("photos are private metadata with bounded size and safe content types", () => {
-  assert.match(server, /new PutObjectCommand/);
-  assert.match(server, /new GetObjectCommand/);
-  assert.match(server, /object\.Metadata\?\.requestid/);
-  assert.ok(server.includes("hasExpectedImageSignature"));
-  assert.ok(server.includes("PHOTO_CONTENT_INVALID"));
-  assert.ok(server.includes("pg_advisory_xact_lock"));
+test("repair requests do not depend on photo or object-storage services", () => {
+  assert.doesNotMatch(server, /S3Client|PutObjectCommand|GetObjectCommand|photos\/upload-url|photos\/complete|view-url/);
+  assert.ok(server.includes('"/v1/requests/:id/messages"'));
   assert.ok(server.includes("publicRequest = row"));
-  assert.ok(server.includes("ORDER BY m.created_at DESC, m.id DESC LIMIT 500"));
-  assert.match(schema, /size_bytes BETWEEN 1 AND 8388608/);
-  assert.match(schema, /'image\/jpeg', 'image\/png', 'image\/webp'/);
 });
 
 test("email notifications require verified email in application logic", () => {
