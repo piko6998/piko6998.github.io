@@ -123,10 +123,13 @@ async function sendSms(phone, code) {
 
 function mailer() {
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD || !process.env.SMTP_FROM) return null;
+  const port = Number(process.env.SMTP_PORT || 587);
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: Number(process.env.SMTP_PORT || 587) === 465,
+    port,
+    secure: port === 465,
+    requireTLS: port !== 465,
+    tls: { minVersion: "TLSv1.2" },
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
   });
 }
@@ -137,9 +140,12 @@ async function sendEmail(to, subject, text) {
   await transport.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
 }
 
+const hasMailerSettings = () => Boolean(
+  process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM
+);
 let notificationWorkerRunning = false;
 async function processEmailNotifications() {
-  if (notificationWorkerRunning || !mailer()) return;
+  if (notificationWorkerRunning || !hasMailerSettings()) return;
   notificationWorkerRunning = true;
   let client;
   try {
@@ -421,10 +427,14 @@ app.post("/v1/requests", {
   }, additionalProperties: false } }
 }, async (request, reply) => {
   const b = request.body;
+  const service = clean(b.service);
+  const issueDescription = clean(b.issueDescription);
+  if (service.length < 2) return fail(reply, 400, "SERVICE_INVALID", "Выберите услугу");
+  if (!issueDescription) return fail(reply, 400, "DESCRIPTION_REQUIRED", "Опишите неисправность");
   const result = await db.query(
     `INSERT INTO repair_requests (customer_id,service,device,model,issue_description,scheduled_at)
      VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [request.account.id, clean(b.service), clean(b.device) || null, clean(b.model) || null, clean(b.issueDescription), b.scheduledAt || null]
+    [request.account.id, service, clean(b.device) || null, clean(b.model) || null, issueDescription, b.scheduledAt || null]
   );
   return reply.code(201).send({ ok: true, request: result.rows[0] });
 });
@@ -533,7 +543,7 @@ app.get("/v1/requests/:id/messages", { preHandler: auth }, async (request, reply
      WHERE c.request_id=$1 ORDER BY m.created_at ASC LIMIT 500`,
     [item.id]
   );
-  return { ok: true, messages: result.rows };
+  return { ok: true, messages: result.rows.reverse() };
 });
 
 app.post("/v1/requests/:id/messages", {
