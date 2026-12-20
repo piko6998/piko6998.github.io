@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "mobitech-backend/**"
+      - "mobitech/**"
       - ".github/workflows/mobitech-backend-check.yml"
   pull_request:
     paths:
