@@ -169,6 +169,16 @@ async function ownedRequest(requestId, account, staff = false) {
 
 app.get("/health", async () => ({ ok: true, service: "mobitech-api" }));
 
+app.get("/ready", async (request, reply) => {
+  try {
+    await db.query("SELECT 1");
+    return { ok: true, service: "mobitech-api", database: "connected" };
+  } catch (error) {
+    request.log.error({ err: error }, "Readiness database check failed");
+    return reply.code(503).send({ ok: false, service: "mobitech-api", database: "unavailable" });
+  }
+});
+
 app.post("/v1/auth/otp/start", {
   config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
   schema: { body: { type: "object", required: ["phone"], properties: { phone: { type: "string", minLength: 9, maxLength: 16 } }, additionalProperties: false } }
