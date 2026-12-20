@@ -36,7 +36,7 @@ if (process.env.NODE_ENV === "production") {
   if (provider === "generic" && (!process.env.SMS_PROVIDER_URL || !process.env.SMS_API_KEY)) {
     missing.push("SMS_PROVIDER_URL + SMS_API_KEY");
   }
-  if (provider === "generic" && new URL(process.env.SMS_PROVIDER_URL).protocol !== "https:") {
+  if (provider === "generic" && process.env.SMS_PROVIDER_URL && new URL(process.env.SMS_PROVIDER_URL).protocol !== "https:") {
     throw new Error("Production startup blocked: SMS_PROVIDER_URL must use HTTPS.");
   }
   if (!["smsc", "generic"].includes(provider)) missing.push("supported SMS_PROVIDER (smsc or generic)");
