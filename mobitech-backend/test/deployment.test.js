@@ -43,7 +43,9 @@ test("production environment has no committed real credentials", () => {
 test("database backups are compressed, encrypted and sent to a separate bucket", () => {
   assert.ok(backup.includes("pg_dump"));
   assert.ok(backup.includes("gzip -1"));
-  assert.ok(backup.includes("openssl enc -aes-256-cbc"));
+  assert.ok(backup.includes("--passphrase-fd 3"));
+  assert.ok(backup.includes("gpg --batch --yes"));
+  assert.ok(backup.includes("--cipher-algo AES256"));
   assert.ok(backup.includes("BACKUP_BUCKET"));
   assert.ok(backup.includes("aws s3 cp"));
 });
