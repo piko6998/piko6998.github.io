@@ -1,0 +1,441 @@
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import pg from "pg";
+import argon2 from "argon2";
+import crypto from "node:crypto";
+import nodemailer from "nodemailer";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+const { Pool } = pg;
+const required = ["DATABASE_URL", "SESSION_SECRET", "PUBLIC_SITE_URL"];
+for (const key of required) {
+  if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
+}
+if (process.env.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
+
+const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
+const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
+const allowedOrigins = (process.env.CORS_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+const otpTtlSeconds = 300;
+const sessionDays = Math.min(30, Math.max(1, Number(process.env.SESSION_TTL_DAYS || 14)));
+const maxPhotos = 5;
+const maxPhotoBytes = 8 * 1024 * 1024;
+const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const s3 = process.env.S3_BUCKET ? new S3Client({
+  region: process.env.S3_REGION || "ru-central1",
+  endpoint: process.env.S3_ENDPOINT || undefined,
+  forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+  credentials: process.env.S3_ACCESS_KEY_ID ? {
+    accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
+  } : undefined
+}) : null;
+
+await app.register(helmet);
+await app.register(cors, {
+  origin(origin, cb) {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error("Origin is not allowed"), false);
+  },
+  methods: ["GET", "POST", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
+});
+await app.register(rateLimit, { global: true, max: 120, timeWindow: "1 minute" });
+
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const randomCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+const phonePattern = /^\+[1-9][0-9]{7,14}$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const clean = value => typeof value === "string" ? value.trim() : "";
+const publicProfile = row => ({
+  id: row.id,
+  fullName: row.full_name,
+  phone: row.phone_e164,
+  email: row.email,
+  emailVerified: Boolean(row.email_verified_at),
+  role: row.role,
+  createdAt: row.created_at
+});
+const fail = (reply, status, code, message) => reply.code(status).send({ ok: false, code, message });
+
+async function sendSms(phone, code) {
+  // Provider adapter: do not log the OTP. Connect a chosen SMS gateway via its
+  // server-side API adapter before production. Development intentionally fails closed.
+  const endpoint = process.env.SMS_PROVIDER_URL;
+  const apiKey = process.env.SMS_API_KEY;
+  if (!endpoint || !apiKey) throw new Error("SMS provider is not configured");
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      to: phone,
+      text: `Код входа МобиTech: ${code}. Никому его не сообщайте.`,
+      sender: process.env.SMS_SENDER || "MobiTech"
+    }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("SMS provider rejected the request");
+}
+
+function mailer() {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD || !process.env.SMTP_FROM) return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: Number(process.env.SMTP_PORT || 587) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
+  });
+}
+
+async function sendEmail(to, subject, text) {
+  const transport = mailer();
+  if (!transport) throw new Error("Email provider is not configured");
+  await transport.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
+}
+
+async function createOtp(purpose, destination) {
+  const code = randomCode();
+  const hash = await argon2.hash(code);
+  await db.query(
+    "INSERT INTO otp_challenges (purpose, destination, code_hash, expires_at) VALUES ($1,$2,$3,now()+interval '5 minutes')",
+    [purpose, destination, hash]
+  );
+  return code;
+}
+
+async function verifyOtp(purpose, destination, code) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `SELECT id, code_hash, attempts, expires_at
+       FROM otp_challenges
+       WHERE purpose=$1 AND destination=$2 AND consumed_at IS NULL
+       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+      [purpose, destination]
+    );
+    const challenge = result.rows[0];
+    if (!challenge || challenge.attempts >= 6 || new Date(challenge.expires_at) < new Date()) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    const matches = await argon2.verify(challenge.code_hash, code);
+    if (!matches) {
+      await client.query("UPDATE otp_challenges SET attempts=attempts+1 WHERE id=$1", [challenge.id]);
+      await client.query("COMMIT");
+      return false;
+    }
+    await client.query("UPDATE otp_challenges SET consumed_at=now() WHERE id=$1", [challenge.id]);
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function auth(request, reply) {
+  const header = request.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (token.length < 32 || token.length > 512) return fail(reply, 401, "AUTH_REQUIRED", "Требуется вход");
+  const result = await db.query(
+    `SELECT a.* FROM account_sessions s
+     JOIN accounts a ON a.id=s.account_id
+     WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND a.disabled_at IS NULL`,
+    [sha256(token)]
+  );
+  if (!result.rowCount) return fail(reply, 401, "SESSION_INVALID", "Сессия истекла. Войдите снова");
+  request.account = result.rows[0];
+}
+
+async function staffOnly(request, reply) {
+  if (!["technician", "admin"].includes(request.account?.role)) {
+    return fail(reply, 403, "STAFF_ONLY", "Доступ только для сотрудников");
+  }
+}
+
+async function ownedRequest(requestId, account, staff = false) {
+  const result = await db.query(
+    "SELECT * FROM repair_requests WHERE id=$1 AND ($2::boolean OR customer_id=$3)",
+    [requestId, staff, account.id]
+  );
+  return result.rows[0] || null;
+}
+
+app.get("/health", async () => ({ ok: true, service: "mobitech-api" }));
+
+app.post("/v1/auth/otp/start", {
+  config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
+  schema: { body: { type: "object", required: ["phone"], properties: { phone: { type: "string", minLength: 9, maxLength: 16 } }, additionalProperties: false } }
+}, async (request, reply) => {
+  const phone = clean(request.body.phone);
+  if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Введите номер в международном формате, например +79990000000");
+  const recent = await db.query(
+    "SELECT count(*)::int AS count FROM otp_challenges WHERE destination=$1 AND created_at>now()-interval '15 minutes'",
+    [phone]
+  );
+  if (recent.rows[0].count >= 3) return fail(reply, 429, "OTP_LIMIT", "Слишком много запросов. Попробуйте позже");
+  const code = await createOtp("phone_sign_in", phone);
+  try {
+    await sendSms(phone, code);
+  } catch (error) {
+    request.log.error({ err: error }, "SMS delivery failed");
+    await db.query(
+      "UPDATE otp_challenges SET consumed_at=now() WHERE purpose='phone_sign_in' AND destination=$1 AND consumed_at IS NULL",
+      [phone]
+    );
+    return fail(reply, 503, "SMS_UNAVAILABLE", "Не удалось отправить SMS. Попробуйте позже");
+  }
+  return reply.code(202).send({ ok: true, message: "Код отправлен, он действует 5 минут" });
+});
+
+app.post("/v1/auth/otp/verify", {
+  config: { rateLimit: { max: 8, timeWindow: "15 minutes" } },
+  schema: { body: { type: "object", required: ["phone", "code"], properties: {
+    phone: { type: "string", minLength: 9, maxLength: 16 },
+    code: { type: "string", pattern: "^[0-9]{6}$" },
+    fullName: { type: "string", minLength: 2, maxLength: 80 }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  const phone = clean(request.body.phone);
+  const code = clean(request.body.code);
+  const fullName = clean(request.body.fullName);
+  if (!phonePattern.test(phone)) return fail(reply, 400, "PHONE_INVALID", "Некорректный номер");
+  const valid = await verifyOtp("phone_sign_in", phone, code);
+  if (!valid) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
+  let result = await db.query("SELECT * FROM accounts WHERE phone_e164=$1 AND disabled_at IS NULL", [phone]);
+  let account = result.rows[0];
+  if (!account) {
+    if (fullName.length < 2) return fail(reply, 400, "NAME_REQUIRED", "Для первой регистрации укажите имя");
+    result = await db.query(
+      "INSERT INTO accounts (phone_e164, full_name) VALUES ($1,$2) RETURNING *",
+      [phone, fullName]
+    );
+    account = result.rows[0];
+  }
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db.query(
+    "INSERT INTO account_sessions (account_id, token_hash, expires_at) VALUES ($1,$2,now()+($3 * interval '1 day'))",
+    [account.id, sha256(token), sessionDays]
+  );
+  return { ok: true, token, expiresInDays: sessionDays, profile: publicProfile(account) };
+});
+
+app.post("/v1/auth/logout", { preHandler: auth }, async (request, reply) => {
+  const token = request.headers.authorization.slice(7);
+  await db.query("UPDATE account_sessions SET revoked_at=now() WHERE token_hash=$1", [sha256(token)]);
+  return { ok: true };
+});
+
+app.get("/v1/me", { preHandler: auth }, async request => ({ ok: true, profile: publicProfile(request.account) }));
+
+app.patch("/v1/me", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["fullName"], properties: { fullName: { type: "string", minLength: 2, maxLength: 80 } }, additionalProperties: false } }
+}, async (request, reply) => {
+  const name = clean(request.body.fullName);
+  if (name.length < 2) return fail(reply, 400, "NAME_INVALID", "Имя слишком короткое");
+  const result = await db.query("UPDATE accounts SET full_name=$1 WHERE id=$2 RETURNING *", [name, request.account.id]);
+  return { ok: true, profile: publicProfile(result.rows[0]) };
+});
+
+app.post("/v1/me/email/start", {
+  preHandler: auth,
+  config: { rateLimit: { max: 3, timeWindow: "15 minutes" } },
+  schema: { body: { type: "object", required: ["email"], properties: { email: { type: "string", maxLength: 254 } }, additionalProperties: false } }
+}, async (request, reply) => {
+  const email = clean(request.body.email).toLowerCase();
+  if (!emailPattern.test(email)) return fail(reply, 400, "EMAIL_INVALID", "Введите корректную почту");
+  const exists = await db.query("SELECT id FROM accounts WHERE email=$1 AND id<>$2", [email, request.account.id]);
+  if (exists.rowCount) return fail(reply, 409, "EMAIL_IN_USE", "Эта почта уже привязана к другому аккаунту");
+  const code = await createOtp("email_add", `${request.account.id}:${email}`);
+  try {
+    await sendEmail(email, "Подтверждение почты — МобиTech", `Код подтверждения: ${code}\nОн действует 5 минут. Если вы не запрашивали код, проигнорируйте письмо.`);
+  } catch (error) {
+    request.log.error({ err: error }, "Email verification delivery failed");
+    await db.query("UPDATE otp_challenges SET consumed_at=now() WHERE purpose='email_add' AND destination=$1 AND consumed_at IS NULL", [`${request.account.id}:${email}`]);
+    return fail(reply, 503, "EMAIL_UNAVAILABLE", "Не удалось отправить письмо. Попробуйте позже");
+  }
+  return reply.code(202).send({ ok: true, message: "Код отправлен на указанную почту" });
+});
+
+app.post("/v1/me/email/verify", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["email", "code"], properties: { email: { type: "string", maxLength: 254 }, code: { type: "string", pattern: "^[0-9]{6}$" } }, additionalProperties: false } }
+}, async (request, reply) => {
+  const email = clean(request.body.email).toLowerCase();
+  const code = clean(request.body.code);
+  const destination = `${request.account.id}:${email}`;
+  if (!emailPattern.test(email)) return fail(reply, 400, "EMAIL_INVALID", "Некорректная почта");
+  if (!await verifyOtp("email_add", destination, code)) return fail(reply, 400, "OTP_INVALID", "Код неверный или срок его действия истёк");
+  try {
+    const result = await db.query("UPDATE accounts SET email=$1,email_verified_at=now() WHERE id=$2 RETURNING *", [email, request.account.id]);
+    return { ok: true, profile: publicProfile(result.rows[0]) };
+  } catch (error) {
+    if (error.code === "23505") return fail(reply, 409, "EMAIL_IN_USE", "Эта почта уже привязана к другому аккаунту");
+    throw error;
+  }
+});
+
+app.post("/v1/requests", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["service", "issueDescription"], properties: {
+    service: { type: "string", minLength: 2, maxLength: 100 },
+    device: { type: "string", maxLength: 80 },
+    model: { type: "string", maxLength: 120 },
+    issueDescription: { type: "string", minLength: 1, maxLength: 5000 },
+    scheduledAt: { type: "string", format: "date-time" }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  const b = request.body;
+  const result = await db.query(
+    `INSERT INTO repair_requests (customer_id,service,device,model,issue_description,scheduled_at)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    [request.account.id, clean(b.service), clean(b.device) || null, clean(b.model) || null, clean(b.issueDescription), b.scheduledAt || null]
+  );
+  return reply.code(201).send({ ok: true, request: result.rows[0] });
+});
+
+app.get("/v1/requests", { preHandler: auth }, async request => {
+  const result = await db.query(
+    "SELECT * FROM repair_requests WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 100",
+    [request.account.id]
+  );
+  return { ok: true, requests: result.rows };
+});
+
+app.get("/v1/requests/:id", { preHandler: auth }, async (request, reply) => {
+  const item = await ownedRequest(request.params.id, request.account);
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const photos = await db.query("SELECT id,content_type,size_bytes,created_at FROM request_photos WHERE request_id=$1 ORDER BY created_at", [item.id]);
+  return { ok: true, request: item, photos: photos.rows };
+});
+
+app.post("/v1/requests/:id/photos/upload-url", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["contentType", "sizeBytes"], properties: {
+    contentType: { type: "string" },
+    sizeBytes: { type: "integer", minimum: 1, maximum: maxPhotoBytes }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  if (!s3 || !process.env.S3_BUCKET) return fail(reply, 503, "STORAGE_UNAVAILABLE", "Загрузка фотографий пока не настроена");
+  const item = await ownedRequest(request.params.id, request.account);
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const { contentType, sizeBytes } = request.body;
+  if (!allowedPhotoTypes.has(contentType) || sizeBytes > maxPhotoBytes) return fail(reply, 400, "PHOTO_INVALID", "Поддерживаются JPEG, PNG и WebP до 8 МБ");
+  const count = await db.query("SELECT count(*)::int AS count FROM request_photos WHERE request_id=$1", [item.id]);
+  if (count.rows[0].count >= maxPhotos) return fail(reply, 400, "PHOTO_LIMIT", "К одной заявке можно приложить не более 5 фотографий");
+  const photoId = crypto.randomUUID();
+  const key = `requests/${item.id}/${photoId}`;
+  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: contentType, Metadata: { requestid: item.id } });
+  const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
+  await db.query(
+    "INSERT INTO request_photos (id,request_id,uploaded_by_account_id,storage_key,content_type,size_bytes) VALUES ($1,$2,$3,$4,$5,$6)",
+    [photoId, item.id, request.account.id, key, contentType, sizeBytes]
+  );
+  return { ok: true, photoId, uploadUrl, method: "PUT", expiresInSeconds: 300 };
+});
+
+app.get("/v1/requests/:id/messages", { preHandler: auth }, async (request, reply) => {
+  const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const result = await db.query(
+    `SELECT m.id,m.body,m.created_at,m.read_at,a.role AS sender_role,a.full_name AS sender_name
+     FROM conversations c JOIN messages m ON m.conversation_id=c.id
+     JOIN accounts a ON a.id=m.sender_account_id
+     WHERE c.request_id=$1 ORDER BY m.created_at ASC LIMIT 500`,
+    [item.id]
+  );
+  return { ok: true, messages: result.rows };
+});
+
+app.post("/v1/requests/:id/messages", {
+  preHandler: auth,
+  schema: { body: { type: "object", required: ["body"], properties: { body: { type: "string", minLength: 1, maxLength: 5000 } }, additionalProperties: false } }
+}, async (request, reply) => {
+  const isStaff = ["technician", "admin"].includes(request.account.role);
+  const item = await ownedRequest(request.params.id, request.account, isStaff);
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  const body = clean(request.body.body);
+  if (!body) return fail(reply, 400, "MESSAGE_EMPTY", "Введите сообщение");
+  const result = await db.query(
+    `INSERT INTO messages (conversation_id,sender_account_id,body)
+     SELECT id,$2,$3 FROM conversations WHERE request_id=$1
+     RETURNING id,conversation_id,body,created_at`,
+    [item.id, request.account.id, body]
+  );
+  const message = result.rows[0];
+  if (isStaff) {
+    const customer = await db.query("SELECT id,email,email_verified_at FROM accounts WHERE id=$1", [item.customer_id]);
+    if (customer.rows[0]?.email && customer.rows[0]?.email_verified_at) {
+      await db.query(
+        "INSERT INTO email_notifications (message_id,recipient_account_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+        [message.id, customer.rows[0].id]
+      );
+      try {
+        await sendEmail(customer.rows[0].email, "Мастер ответил — МобиTech",
+          `По вашей заявке появилось новое сообщение. Откройте личный кабинет: ${process.env.PUBLIC_SITE_URL}\n\nЕсли вы не ожидали это письмо, просто проигнорируйте его.`);
+        await db.query("UPDATE email_notifications SET status='sent',sent_at=now(),attempts=attempts+1 WHERE message_id=$1", [message.id]);
+      } catch (error) {
+        request.log.error({ err: error, messageId: message.id }, "Message notification email failed");
+        await db.query("UPDATE email_notifications SET status='failed',attempts=attempts+1 WHERE message_id=$1", [message.id]);
+      }
+    }
+  }
+  return reply.code(201).send({ ok: true, message });
+});
+
+app.post("/v1/requests/:id/read", { preHandler: auth }, async (request, reply) => {
+  const item = await ownedRequest(request.params.id, request.account, ["technician", "admin"].includes(request.account.role));
+  if (!item) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  await db.query(
+    `UPDATE messages SET read_at=now()
+     WHERE conversation_id=(SELECT id FROM conversations WHERE request_id=$1)
+       AND sender_account_id<>$2 AND read_at IS NULL`,
+    [item.id, request.account.id]
+  );
+  return { ok: true };
+});
+
+app.get("/v1/staff/requests", { preHandler: [auth, staffOnly] }, async request => {
+  const result = await db.query(
+    `SELECT r.*,a.full_name AS customer_name,a.phone_e164 AS customer_phone,a.email AS customer_email
+     FROM repair_requests r JOIN accounts a ON a.id=r.customer_id
+     ORDER BY CASE WHEN r.status IN ('new','in_review') THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200`
+  );
+  return { ok: true, requests: result.rows };
+});
+
+app.patch("/v1/staff/requests/:id/estimate", {
+  preHandler: [auth, staffOnly],
+  schema: { body: { type: "object", required: ["minRub","maxRub"], properties: {
+    minRub: { type: "integer", minimum: 0, maximum: 10000000 },
+    maxRub: { type: "integer", minimum: 0, maximum: 10000000 },
+    note: { type: "string", maxLength: 2000 },
+    status: { type: "string", enum: ["estimated","waiting_for_customer"] }
+  }, additionalProperties: false } }
+}, async (request, reply) => {
+  const { minRub, maxRub, note = "", status = "estimated" } = request.body;
+  if (maxRub < minRub) return fail(reply, 400, "ESTIMATE_INVALID", "Верхняя граница не может быть меньше нижней");
+  const result = await db.query(
+    `UPDATE repair_requests SET estimate_min_rub=$1,estimate_max_rub=$2,estimate_note=$3,
+      estimated_at=now(),status=$4 WHERE id=$5 RETURNING *`,
+    [minRub,maxRub,clean(note),status,request.params.id]
+  );
+  if (!result.rowCount) return fail(reply, 404, "NOT_FOUND", "Заявка не найдена");
+  return { ok: true, request: result.rows[0] };
+});
+
+app.setErrorHandler((error, request, reply) => {
+  request.log.error({ err: error }, "Request failed");
+  if (error.validation) return reply.code(400).send({ ok: false, code: "VALIDATION_ERROR", message: "Проверьте введённые данные" });
+  return reply.code(500).send({ ok: false, code: "INTERNAL_ERROR", message: "Внутренняя ошибка сервера" });
+});
+
+const port = Number(process.env.PORT || 8080);
+await app.listen({ port, host: "0.0.0.0" });
