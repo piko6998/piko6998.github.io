@@ -19,6 +19,12 @@ test("customer account and repair workflow routes exist", () => {
   ]) assert.ok(server.includes(route), `Missing route ${route}`);
 });
 
+test("console OTP provider is limited to non-production local development", () => {
+  assert.ok(server.includes('provider === "console"'));
+  assert.ok(server.includes('process.env.NODE_ENV === "production"'));
+  assert.ok(server.includes("LOCAL TEST OTP"));
+});
+
 test("sessions store token hashes, not bearer tokens", () => {
   assert.match(server, /sha256\(token\)/);
   assert.match(schema, /token_hash CHAR\(64\) NOT NULL UNIQUE/);
