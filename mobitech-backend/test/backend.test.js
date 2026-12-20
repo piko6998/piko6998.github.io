@@ -39,6 +39,8 @@ test("OTP codes are hashed and expire", () => {
   assert.ok(server.includes("PUBLIC_ACCOUNT_URL"));
   assert.ok(server.includes("SMTP_HOST"));
   assert.ok(server.includes("S3_BUCKET"));
+  assert.ok(server.includes("S3_ENDPOINT"));
+  assert.ok(server.includes("private, no-store, max-age=0"));
   assert.ok(server.includes("SMSC_API_KEY"));
   assert.ok(server.includes("DATABASE_SSL=true"));
   assert.ok(server.includes("const publicRequest = row =>"));
