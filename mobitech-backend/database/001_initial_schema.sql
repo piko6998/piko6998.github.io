@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS accounts (
     CHECK (length(trim(full_name)) BETWEEN 2 AND 80),
   email VARCHAR(254) UNIQUE,
   email_verified_at TIMESTAMPTZ,
+  personal_data_consent_at TIMESTAMPTZ,
+  personal_data_consent_version VARCHAR(32),
   role account_role NOT NULL DEFAULT 'customer',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
