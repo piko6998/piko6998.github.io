@@ -27,3 +27,7 @@ test("static site does not contain API credentials", () => {
   assert.match(config, /API_BASE_URL:\s*""/);
   assert.doesNotMatch(config, /password|secret|api[_-]?key|token/i);
 });
+
+test("SMS login includes the privacy consent flag", () => {
+  assert.ok(js.includes("body:{phone,privacyAccepted:true}"));
+});
