@@ -8,13 +8,15 @@ const config = await readFile(new URL("../../mobitech/config.js", import.meta.ur
 const home = await readFile(new URL("../../mobitech/index.html", import.meta.url), "utf8");
 const privacy = await readFile(new URL("../../mobitech/privacy.html", import.meta.url), "utf8");
 
-test("customer portal includes authentication, profile, requests, photos, and chat", () => {
-  for (const id of ["authForm","phone","otpCode","privacyAccepted","profileForm","emailForm","requestForm","photos","requestList","messagesBox","messageForm"]) {
+test("customer portal includes authentication, profile, requests, and chat", () => {
+  for (const id of ["authForm","phone","otpCode","privacyAccepted","profileForm","emailForm","requestForm","requestList","messagesBox","messageForm"]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing portal element: " + id);
   }
-  for (const route of ["/v1/auth/otp/start","/v1/auth/otp/verify","privacyAccepted","/v1/me/email/start","/v1/me/email/verify","/v1/requests","/photos/upload-url","/messages"]) {
+  for (const route of ["/v1/auth/otp/start","/v1/auth/otp/verify","privacyAccepted","/v1/me/email/start","/v1/me/email/verify","/v1/requests","/messages"]) {
     assert.ok(js.includes(route), "Missing API integration: " + route);
   }
+  assert.ok(!html.includes(`id="photos"`));
+  assert.ok(!js.includes("uploadPhotos"));
 });
 
 test("technician workspace is role-gated in the client and API paths", () => {
