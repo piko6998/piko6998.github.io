@@ -7,10 +7,10 @@ const js = await readFile(new URL("../../mobitech/account.js", import.meta.url),
 const config = await readFile(new URL("../../mobitech/config.js", import.meta.url), "utf8");
 
 test("customer portal includes authentication, profile, requests, photos, and chat", () => {
-  for (const id of ["authForm","phone","otpCode","profileForm","emailForm","requestForm","photos","requestList","messagesBox","messageForm"]) {
+  for (const id of ["authForm","phone","otpCode","privacyAccepted","profileForm","emailForm","requestForm","photos","requestList","messagesBox","messageForm"]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing portal element: " + id);
   }
-  for (const route of ["/v1/auth/otp/start","/v1/auth/otp/verify","/v1/me/email/start","/v1/me/email/verify","/v1/requests","/photos/upload-url","/messages"]) {
+  for (const route of ["/v1/auth/otp/start","/v1/auth/otp/verify","privacyAccepted","/v1/me/email/start","/v1/me/email/verify","/v1/requests","/photos/upload-url","/messages"]) {
     assert.ok(js.includes(route), "Missing API integration: " + route);
   }
 });
