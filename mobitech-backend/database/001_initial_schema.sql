@@ -162,6 +162,9 @@ CREATE TABLE IF NOT EXISTS email_notifications (
 CREATE INDEX IF NOT EXISTS email_notifications_pending_idx
   ON email_notifications (created_at)
   WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS email_notifications_retry_idx
+  ON email_notifications (status, created_at)
+  WHERE status IN ('pending', 'failed', 'processing');
 
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
