@@ -1,18 +1,14 @@
 {
   "CORSRules": [
     {
-      "AllowedOrigins": [
-        "https://piko6998.github.io"
-      ],
-      "AllowedMethods": [
-        "PUT"
-      ],
+      "AllowedOrigins": ["https://piko6998.github.io"],
+      "AllowedMethods": ["PUT"],
       "AllowedHeaders": [
-        "*"
+        "content-type",
+        "x-amz-meta-requestid",
+        "x-amz-meta-photoid"
       ],
-      "ExposeHeaders": [
-        "ETag"
-      ],
+      "ExposeHeaders": ["ETag"],
       "MaxAgeSeconds": 3000
     }
   ]
