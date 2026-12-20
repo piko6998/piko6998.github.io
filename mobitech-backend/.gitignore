@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+!.env.local.example
+!.env.production.example
+!.env.api.production.example
+node_modules/
+coverage/
+*.log
+*.dump
+*.sql.gz
+*.gpg
