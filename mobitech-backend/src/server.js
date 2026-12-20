@@ -66,19 +66,51 @@ const publicProfile = row => ({
 const fail = (reply, status, code, message) => reply.code(status).send({ ok: false, code, message });
 
 async function sendSms(phone, code) {
-  // Provider adapter: do not log the OTP. Connect a chosen SMS gateway via its
-  // server-side API adapter before production. Development intentionally fails closed.
+  const text = `Код входа МобиTech: ${code}. Никому его не сообщайте.`;
+  const provider = (process.env.SMS_PROVIDER || "smsc").toLowerCase();
+
+  if (provider === "smsc") {
+    const apiKey = process.env.SMSC_API_KEY;
+    const login = process.env.SMSC_LOGIN;
+    const password = process.env.SMSC_PASSWORD;
+    if (!apiKey && !(login && password)) throw new Error("SMSC credentials are not configured");
+
+    const params = new URLSearchParams({
+      phones: phone.replace(/^\+/, ""),
+      mes: text,
+      charset: "utf-8",
+      fmt: "3"
+    });
+    if (apiKey) params.set("apikey", apiKey);
+    else {
+      params.set("login", login);
+      params.set("psw", password);
+    }
+    if (process.env.SMS_SENDER) params.set("sender", process.env.SMS_SENDER);
+
+    const response = await fetch("https://smsc.ru/sys/send.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: params,
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error("SMSC HTTP request failed");
+    const result = await response.json().catch(() => null);
+    if (!result || result.error_code || !result.id || Number(result.cnt) < 1) {
+      // Do not log provider response bodies: they may contain account or delivery details.
+      throw new Error(`SMSC rejected the SMS request (code ${Number(result?.error_code) || "unknown"})`);
+    }
+    return;
+  }
+
+  // Optional generic gateway adapter for providers with a compatible JSON endpoint.
   const endpoint = process.env.SMS_PROVIDER_URL;
   const apiKey = process.env.SMS_API_KEY;
-  if (!endpoint || !apiKey) throw new Error("SMS provider is not configured");
+  if (provider !== "generic" || !endpoint || !apiKey) throw new Error("SMS provider is not configured");
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      to: phone,
-      text: `Код входа МобиTech: ${code}. Никому его не сообщайте.`,
-      sender: process.env.SMS_SENDER || "MobiTech"
-    }),
+    body: JSON.stringify({ to: phone, text, sender: process.env.SMS_SENDER || "MobiTech" }),
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) throw new Error("SMS provider rejected the request");
