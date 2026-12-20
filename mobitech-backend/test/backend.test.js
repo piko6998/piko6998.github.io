@@ -54,8 +54,12 @@ test("photos are private metadata with bounded size and safe content types", () 
   assert.match(server, /new GetObjectCommand/);
   assert.match(server, /object\.Metadata\?\.requestid/);
   assert.ok(server.includes("hasExpectedImageSignature"));
-  assert.ok(server.includes("pg_advisory_xact_lock"));
   assert.ok(server.includes("PHOTO_CONTENT_INVALID"));
+  assert.ok(server.includes("pg_advisory_xact_lock"));
+  assert.ok(server.includes("destination VARCHAR(320)") === false);
+  assert.ok(server.includes("publicRequest = row"));
+  assert.ok(server.includes("ORDER BY m.created_at DESC, m.id DESC LIMIT 500"));
+  assert.ok(server.includes("pg_advisory_xact_lock"));
   assert.match(schema, /size_bytes BETWEEN 1 AND 8388608/);
   assert.match(schema, /'image\/jpeg', 'image\/png', 'image\/webp'/);
 });
