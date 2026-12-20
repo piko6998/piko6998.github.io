@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "mobitech-backend/**"
+      - "mobitech/**"
       - ".github/workflows/mobitech-backend-check.yml"
 
 jobs:
