@@ -39,3 +39,9 @@ test("homepage links to the account and privacy page is clearly marked as a draf
   assert.ok(privacy.includes("Черновик для владельца сервисного центра"));
   assert.ok(privacy.includes("[указать"));
 });
+
+test("open request detail refreshes status and preliminary estimate", () => {
+  assert.ok(js.includes('id="requestStatusDisplay"'));
+  assert.ok(js.includes('id="estimateDisplay"'));
+  assert.ok(js.includes("refreshSelectedRequest(id)"));
+});
